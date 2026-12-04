@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { listMarkdownFiles, moveToTrash, pathExists, readTextFile, writeTextFile } from '../fs/file-store';
 import { ValidationError, resolveInside, toRelative } from '../fs/paths';
-import { ATTACHMENTS_DIR, DOCS_DIR } from '../vault/layout';
+import { ATTACHMENTS_DIR, DOC_ORDER_FILE, DOCS_DIR } from '../vault/layout';
 import type { DocFile, DocSummary } from '../../shared/types';
 
 const MAX_PAGE_BYTES = 1_000_000;
@@ -60,7 +60,8 @@ async function removeEmptyFolders(vault: string, dir: string): Promise<void> {
   while (dir.length > root.length && dir.startsWith(root + path.sep)) {
     let rest: string[];
     try {
-      rest = (await fs.readdir(dir)).filter((n) => !n.startsWith('.'));
+      // a folder that only keeps the order of pages that are gone is empty too
+      rest = (await fs.readdir(dir)).filter((n) => !n.startsWith('.') && n !== DOC_ORDER_FILE);
     } catch {
       return;
     }
@@ -85,6 +86,7 @@ export async function moveDoc(vault: string, from: string, to: string): Promise<
   if (!sameFile && (await pathExists(target))) throw new ValidationError('a page with that name already exists');
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.rename(source, target);
+  await renameInOrder(vault, from.replace(/\.md$/i, ''), to.replace(/\.md$/i, ''));
   await removeEmptyFolders(vault, path.dirname(source));
   // bring the attachments along when the page changes folder
   const fromAttachments = path.join(path.dirname(source), ATTACHMENTS_DIR);
@@ -141,6 +143,7 @@ export async function renameDocFolder(vault: string, from: string, to: string): 
   if (source.toLowerCase() !== target.toLowerCase() && (await pathExists(target))) throw new ValidationError('that name is already taken');
   await fs.mkdir(path.dirname(target), { recursive: true });
   await fs.rename(source, target);
+  await renameInOrder(vault, cleanFolderPath(from), cleanFolderPath(to));
   await removeEmptyFolders(vault, path.dirname(source));
 }
 
@@ -149,6 +152,71 @@ export async function deleteDocFolder(vault: string, relativePath: string): Prom
   if (!(await pathExists(dir))) throw new ValidationError('folder not found');
   await moveToTrash(vault, dir);
   await removeEmptyFolders(vault, path.dirname(dir));
+}
+
+// ---- order -------------------------------------------------------------------------------------------
+// Each Docs folder may hold an _order.md: a Markdown list with the names of its pages (and, in Docs/ itself,
+// of its collections), top to bottom. Names not in the list come after, in alphabetical order.
+
+const MAX_ORDER_NAMES = 1000;
+const ORDER_NOTE = 'Order of the pages in this folder, top to bottom. Kept by SecondBrain; you can edit it by hand.';
+const parentKey = (key: string) => (key.includes('/') ? key.slice(0, key.lastIndexOf('/')) : '');
+const lastSegment = (key: string) => key.slice(key.lastIndexOf('/') + 1);
+
+function orderFile(vault: string, folder: string): string {
+  return folder ? resolveInside(vault, DOCS_DIR, folder + '/' + DOC_ORDER_FILE) : path.join(docsDir(vault), DOC_ORDER_FILE);
+}
+
+export function parseOrder(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const m = /^\s*[-*]\s+(.+?)\s*$/.exec(line);
+    if (m && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+
+async function readOrder(vault: string, folder: string): Promise<string[]> {
+  const file = orderFile(vault, folder);
+  return (await pathExists(file)) ? parseOrder((await readTextFile(file)).text) : [];
+}
+
+/** Order of every Docs folder that has one, keyed by folder ('' = Docs/ itself). */
+export async function listDocOrders(vault: string): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {};
+  for (const folder of ['', ...(await listDocFolders(vault))]) {
+    const names = await readOrder(vault, folder);
+    if (names.length) out[folder] = names;
+  }
+  return out;
+}
+
+export async function setDocOrder(vault: string, folder: string, names: string[]): Promise<void> {
+  const dir = folder ? cleanFolderPath(folder) : '';
+  if (dir && !(await pathExists(resolveInside(vault, DOCS_DIR, dir)))) throw new ValidationError('folder not found');
+  if (!Array.isArray(names)) throw new ValidationError('invalid order');
+  const clean: string[] = [];
+  for (const n of names.slice(0, MAX_ORDER_NAMES)) {
+    const name = typeof n === 'string' ? n.trim() : '';
+    if (name && !name.includes('/') && !name.includes('\n') && !clean.includes(name)) clean.push(name);
+  }
+  const file = orderFile(vault, dir);
+  if (!clean.length) {
+    await fs.rm(file, { force: true });
+    return;
+  }
+  await writeTextFile(file, `<!-- ${ORDER_NOTE} -->\n\n${clean.map((n) => `- ${n}`).join('\n')}\n`);
+}
+
+/** Keeps a page's place when it is renamed in the same folder; forgets it in the old folder when it moves away. */
+async function renameInOrder(vault: string, from: string, to: string): Promise<void> {
+  const folder = parentKey(from);
+  const names = await readOrder(vault, folder);
+  const i = names.indexOf(lastSegment(from));
+  if (i < 0) return;
+  if (parentKey(to) === folder) names[i] = lastSegment(to);
+  else names.splice(i, 1);
+  await setDocOrder(vault, folder, names);
 }
 
 /** Saves a pasted image in _attachments/ next to the page. Returns the path relative to the page. */

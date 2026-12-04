@@ -4,10 +4,10 @@ import type { View } from './navigation';
 
 /**
  * What can be turned on or off per vault, grouped like the sidebar.
- * Ids are stored in the local settings (VaultRecord.hiddenFeatures), so never rename one.
+ * Ids are stored in each vault's _vault.md (hiddenFeatures), so never rename one.
  * Today is not listed: it is always shown.
  */
-export type FeatureId = 'people' | 'time-off' | 'boards' | 'docs' | `tool:${string}`;
+export type FeatureId = 'people' | 'time-off' | 'boards' | 'docs' | 'passwords' | `tool:${string}`;
 
 export interface Feature {
   id: FeatureId;
@@ -42,6 +42,10 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     features: [{ id: 'docs', name: 'Docs', description: 'Collections and pages written in Markdown.' }]
   },
   {
+    title: 'Access',
+    features: [{ id: 'passwords', name: 'Passwords', description: 'Shared logins for the team, encrypted with a master password.' }]
+  },
+  {
     title: 'Tools',
     features: TOOLS.map((t) => ({ id: toolFeature(t.id), name: t.name, description: t.description, icon: t.icon }))
   }
@@ -62,6 +66,7 @@ export function featureOfView(view: View): FeatureId | null {
     case 'time-off': return 'time-off';
     case 'board': return 'boards';
     case 'docs': return 'docs';
+    case 'passwords': return 'passwords';
     case 'tool': return toolFeature(view.toolId);
     default: return null;
   }

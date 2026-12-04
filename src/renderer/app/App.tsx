@@ -27,6 +27,7 @@ import { TOOLS, findTool } from '../features/tools/registry';
 import { TimeOffView } from '../features/time-off/TimeOffView';
 import { PeopleView } from '../features/people/PeopleView';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { PasswordsView } from '../features/passwords/PasswordsView';
 import { featureCheck, featureOfView, toolFeature } from './features';
 
 const SIDEBAR_KEY = 'secondbrain.sidebarCollapsed';
@@ -111,11 +112,13 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = window.bridge.onVaultChanged((change) => {
       if (change.vaultId !== vault.id) return;
+      // _vault.md holds the features the team turned off: a teammate's change shows here too
+      if (change.path === '_vault.md') onSettingsChanged();
       clearTimeout(timer);
       timer = setTimeout(() => setTick((n) => n + 1), 250);
     });
     return () => { off(); clearTimeout(timer); };
-  }, [vault.id]);
+  }, [vault.id, onSettingsChanged]);
   useEffect(() => window.bridge.onQuickCapture(() => {
     if (enabled('boards')) setDialog({ kind: 'capture' });
     else toast('Boards are turned off in this vault. Turn them on in Settings.', 'error');
@@ -201,6 +204,7 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
     if (view.meeting) crumbs.push({ label: `1:1 ${view.meeting.slice(0, 10)}` });
     if (view.review) crumbs.push({ label: view.review });
   }
+  if (view.kind === 'passwords') crumbs.push({ label: 'Access' }, { label: 'Passwords' });
   if (view.kind === 'tool') crumbs.push({ label: 'Tools' }, { label: findTool(view.toolId)?.name ?? view.toolId });
   if (view.kind === 'board') crumbs.push({ label: 'Boards' }, { label: currentBoard?.name ?? view.boardId });
   if (view.kind === 'docs') {
@@ -239,6 +243,7 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
     { label: 'Go to Today', run: () => go({ kind: 'today' }) },
     ...(enabled('people') ? [{ label: 'Go to People (1:1s, feedback and reviews)', keywords: ['1:1', 'one on one', 'feedback', 'people', 'manager', 'review', 'performance'], run: () => go({ kind: 'people' }) }] : []),
     ...(enabled('time-off') ? [{ label: 'Go to Time off', keywords: ['vacation', 'holiday', 'leave', 'férias', 'absence', 'calendar'], run: () => go({ kind: 'time-off' }) }] : []),
+    ...(enabled('passwords') ? [{ label: 'Go to Passwords', keywords: ['password', 'login', 'credentials', 'secret', 'access', 'senha', 'acessos'], run: () => go({ kind: 'passwords' }) }] : []),
     ...TOOLS.filter((t) => enabled(toolFeature(t.id))).map((t) => ({ label: `Open ${t.name}`, keywords: t.keywords, run: () => go({ kind: 'tool', toolId: t.id }) })),
     { label: 'Settings: features in this vault', keywords: ['settings', 'preferences', 'features', 'tools', 'hide', 'show', 'toggle', 'configurações'], run: () => setDialog({ kind: 'settings' }) },
     { label: 'Switch vault', run: onSwitchVault },
@@ -262,6 +267,7 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
                 {view.kind === 'conflicts' && <ConflictsView />}
                 {view.kind === 'time-off' && <TimeOffView />}
                 {view.kind === 'people' && <PeopleView person={view.person} meeting={view.meeting} review={view.review} tab={view.tab} />}
+                {view.kind === 'passwords' && <PasswordsView />}
                 {view.kind === 'tool' && <ToolScreen toolId={view.toolId} />}
               </motion.div>
             </AnimatePresence>

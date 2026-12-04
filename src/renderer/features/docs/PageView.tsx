@@ -13,7 +13,7 @@ import { MarkdownView, toggleTaskOnLine } from '../../components/markdown/Markdo
 import { spring } from '../../components/motion';
 import { EditIcon, FolderOpenIcon, InProgressIcon, LinkIcon, MoreIcon, PageIcon, PlusIcon, ReadIcon, TrashIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
-import { baseName, joinPath, parentOf, parentOptions, toFileName, withoutMd } from './doc-paths';
+import { MAX_PAGE_DEPTH, baseName, joinPath, pageLevel, parentOf, parentOptions, toFileName, withoutMd } from './doc-paths';
 import type { ConflictData, DocFile, FileVersion } from '../../../shared/types';
 
 /** One page: read mode with outline and backlinks, or the Markdown editor. Saves on its own while editing. */
@@ -105,7 +105,7 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
             <button role="tab" aria-selected={mode === 'read'} className={mode === 'read' ? 'on' : ''} onClick={() => mode === 'edit' && toggleMode()}><ReadIcon size={14} />Read</button>
             <button role="tab" aria-selected={mode === 'edit'} className={mode === 'edit' ? 'on' : ''} onClick={() => mode === 'read' && toggleMode()} title={shortcut('mod+E')}><EditIcon size={14} />Edit</button>
           </div>
-          <button className="btn ghost small" onClick={() => onNewSubPage(withoutMd(path))}><PlusIcon size={14} />Sub-page</button>
+          {pageLevel(withoutMd(path), docs) < MAX_PAGE_DEPTH && <button className="btn ghost small" onClick={() => onNewSubPage(withoutMd(path))}><PlusIcon size={14} />Sub-page</button>}
           <span className="grow" />
           <AnimatePresence mode="wait">
             <motion.span key={status || 'edited'} className={'save-state' + (status === 'Conflict' ? ' bad' : '')} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -188,7 +188,7 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
               <span>Inside</span>
               <select className="input" value={move.parent} onChange={(e) => setMove({ ...move, parent: e.target.value })}>
                 <option value="">Top level (no collection)</option>
-                {parentOptions(docs, folders, '', withoutMd(path)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {parentOptions(docs, folders, withoutMd(path)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </label>
             {error && <p className="error-text">{error}</p>}

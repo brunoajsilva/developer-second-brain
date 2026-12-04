@@ -6,7 +6,10 @@ export interface VaultRecord {
   path: string;
   /** Local flag: a vault only for me (shows a lock). */
   personal?: boolean;
-  /** Features this person turned off in this vault (see renderer/app/features.ts). Local, never written to the vault. */
+  /**
+   * Features turned off in this vault (see renderer/app/features.ts). Stored in the vault's _vault.md so the whole team
+   * shares them; older versions kept them here, in the local settings, and they move to the vault on first use.
+   */
   hiddenFeatures?: string[];
 }
 
@@ -154,6 +157,32 @@ export interface DocFile {
   text: string;
   hash: string;
   modified: number;
+}
+
+/** A shared login, stored as a readable Markdown file in Passwords/. */
+export interface PasswordEntry {
+  /** 12 hex characters; also the file name in Passwords/. */
+  id: string;
+  title: string;
+  username: string;
+  password: string;
+  url: string;
+  notes: string;
+  /** ISO time of the last change, and who made it. */
+  updated: string;
+  updatedBy: string;
+  /** Hash of the file, for conflict detection. */
+  hash: string;
+}
+
+/** No id creates an entry. */
+export interface PasswordInput {
+  id?: string;
+  title: string;
+  username: string;
+  password: string;
+  url: string;
+  notes: string;
 }
 
 export type ItemKind = 'doc' | 'card';

@@ -7,7 +7,7 @@ import { spring } from '../../components/motion';
 import { Menu, anchorFrom, type MenuAnchor, type MenuEntry } from '../../components/Menu';
 import { Avatar } from '../../components/Avatar';
 import {
-  BoardIcon, CalendarIcon, CheckUpdatesIcon, CollectionIcon, PeopleIcon, ConflictIcon, EditIcon, FolderOpenIcon, InboxIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, SidebarIcon, SwitchIcon, TeamIcon, TodayIcon, TrashIcon, UserIcon
+  BoardIcon, CalendarIcon, CheckUpdatesIcon, CollectionIcon, KeyIcon, PeopleIcon, ConflictIcon, EditIcon, FolderOpenIcon, InboxIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, SidebarIcon, SwitchIcon, TeamIcon, TodayIcon, TrashIcon, UserIcon
 } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import { useToast } from '../../components/Toast';
@@ -17,6 +17,7 @@ import { TOOLS } from '../tools/registry';
 import { outOn, todayIso } from '../time-off/calendar';
 import { toolFeature } from '../../app/features';
 import type { View } from '../../app/navigation';
+import { mergeOrder, placeName } from '../docs/doc-paths';
 
 interface SidebarProps {
   view: View;
@@ -32,12 +33,41 @@ interface SidebarProps {
 }
 
 export function Sidebar({ view, collapsed, onToggle, onSearch, onSwitchVault, onOpenVault, onEditCollection, openCountByBoard, collections, myOpenCount }: SidebarProps) {
-  const { vault, vaults, data, settings, go, dialogs, enabled } = useWorkspace();
+  const { vault, vaults, data, settings, go, dialogs, enabled, reload } = useWorkspace();
   const tools = TOOLS.filter((t) => enabled(toolFeature(t.id)));
   const [menu, setMenu] = useState<{ anchor: MenuAnchor & { align?: 'start' | 'end'; side?: 'below' | 'above' }; entries: MenuEntry[] } | null>(null);
   const activeDocs = view.kind === 'docs' ? view.collection : null;
   const update = useUpdateStatus();
   const toast = useToast();
+  // collections reorder by dragging; the order is saved in Docs/_order.md so the whole team sees it
+  const [dragCollection, setDragCollection] = useState<string | null>(null);
+  const [collectionDrop, setCollectionDrop] = useState<{ name: string; place: 'before' | 'after' } | null>(null);
+  const dropCollection = (target: string, place: 'before' | 'after') => {
+    const source = dragCollection;
+    setDragCollection(null);
+    setCollectionDrop(null);
+    if (!source || source === target) return;
+    const names = placeName(collections.map(([n]) => n).filter(Boolean), source, target, place);
+    api.setDocOrder(vault.id, '', mergeOrder(names, data?.docOrders[''])).then(reload, () => toast("Couldn't save the order of the collections.", 'error'));
+  };
+  const collectionDrag = (name: string): DragProps | undefined => {
+    if (!name || collapsed) return undefined;
+    const placeOf = (e: React.DragEvent): 'before' | 'after' => { const r = e.currentTarget.getBoundingClientRect(); return e.clientY < r.top + r.height / 2 ? 'before' : 'after'; };
+    return {
+      draggable: true,
+      onDragStart: (e) => { e.dataTransfer.setData('text/x-collection', name); e.dataTransfer.effectAllowed = 'move'; setDragCollection(name); },
+      onDragEnd: () => { setDragCollection(null); setCollectionDrop(null); },
+      onDragOver: (e) => {
+        if (!dragCollection || dragCollection === name) return;
+        e.preventDefault();
+        const place = placeOf(e);
+        if (collectionDrop?.name !== name || collectionDrop.place !== place) setCollectionDrop({ name, place });
+      },
+      onDragLeave: () => setCollectionDrop(null),
+      onDrop: (e) => { e.preventDefault(); dropCollection(name, placeOf(e)); },
+      dropPlace: collectionDrop?.name === name ? collectionDrop.place : null
+    };
+  };
   const checkForUpdates = () => void api.checkForUpdates().then((s) => { const r = describeCheck(s); toast(r.text, r.tone); }).catch(() => toast("Couldn't check for updates.", 'error'));
 
   const vaultMenu = (el: Element) => setMenu({
@@ -104,7 +134,7 @@ export function Sidebar({ view, collapsed, onToggle, onSearch, onSwitchVault, on
 
         {enabled('docs') && <NavGroup title="Docs" collapsed={collapsed} onAdd={dialogs.newCollection} addLabel="New collection">
           {collections.map(([name, count]) => (
-            <NavItem key={name || '#loose'} icon={name ? <CollectionIcon size={17} /> : <InboxIcon size={17} />} label={name || 'Loose pages'} count={count} collapsed={collapsed}
+            <NavItem key={name || '#loose'} icon={name ? <CollectionIcon size={17} /> : <InboxIcon size={17} />} label={name || 'Loose pages'} count={count} collapsed={collapsed} drag={collectionDrag(name)}
               active={activeDocs === name} onClick={() => go({ kind: 'docs', collection: name, path: null })}
               onContextMenu={(e) => setMenu({
                 anchor: { x: e.clientX, y: e.clientY },
@@ -114,6 +144,10 @@ export function Sidebar({ view, collapsed, onToggle, onSearch, onSwitchVault, on
               })} />
           ))}
           {data && collections.length === 0 && !collapsed && <button className="nav-empty" onClick={dialogs.newCollection}>Create your first collection</button>}
+        </NavGroup>}
+
+        {enabled('passwords') && <NavGroup title="Access" collapsed={collapsed}>
+          <NavItem icon={<KeyIcon size={17} />} label="Passwords" active={view.kind === 'passwords'} collapsed={collapsed} onClick={() => go({ kind: 'passwords' })} />
         </NavGroup>}
 
         {tools.length > 0 && <NavGroup title="Tools" collapsed={collapsed}>
@@ -167,11 +201,22 @@ function NavGroup({ title, collapsed, onAdd, addLabel, children }: { title?: str
   );
 }
 
-function NavItem({ icon, label, count, active, collapsed, onClick, onContextMenu }: {
-  icon: ReactNode; label: string; count?: number; active: boolean; collapsed: boolean; onClick: () => void; onContextMenu?: (e: React.MouseEvent) => void;
+interface DragProps {
+  draggable: true;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+  onDragOver: (e: React.DragEvent) => void;
+  onDragLeave: () => void;
+  onDrop: (e: React.DragEvent) => void;
+  dropPlace: 'before' | 'after' | null;
+}
+
+function NavItem({ icon, label, count, active, collapsed, onClick, onContextMenu, drag }: {
+  icon: ReactNode; label: string; count?: number; active: boolean; collapsed: boolean; onClick: () => void; onContextMenu?: (e: React.MouseEvent) => void; drag?: DragProps;
 }) {
+  const { dropPlace, ...dragHandlers } = drag ?? { dropPlace: null };
   return (
-    <button className={'nav-item' + (active ? ' active' : '')} aria-current={active ? 'page' : undefined} onClick={onClick} onContextMenu={onContextMenu} title={collapsed ? label : undefined}>
+    <button className={'nav-item' + (active ? ' active' : '') + (dropPlace ? ' drop-' + dropPlace : '')} aria-current={active ? 'page' : undefined} onClick={onClick} onContextMenu={onContextMenu} title={collapsed ? label : undefined} {...dragHandlers}>
       {active && <motion.span layoutId="nav-pill" className="nav-pill" transition={spring} />}
       <span className="nav-icon">{icon}</span>
       {!collapsed && <span className="nav-label">{label}</span>}

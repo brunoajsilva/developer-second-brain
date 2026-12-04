@@ -7,6 +7,10 @@ export const BOARDS_DIR = 'Boards';
 export const BOARD_FILE = '_board.md';
 export const TRASH_DIR = '.trash';
 export const ATTACHMENTS_DIR = '_attachments';
+/** Order of the pages (and, in Docs/, of the collections) of one Docs folder: a Markdown list of names. */
+export const DOC_ORDER_FILE = '_order.md';
+/** Shared logins: one Markdown file per entry. */
+export const PASSWORDS_DIR = 'Passwords';
 /** One Markdown file per person with their absences and yearly vacation allowance. */
 export const TIME_OFF_DIR = 'Time off';
 /** 1:1 notes: one folder per person, one file per meeting. Usually kept in a personal vault. */

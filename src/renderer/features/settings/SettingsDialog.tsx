@@ -3,7 +3,7 @@ import { api, errorMessage } from '../../lib/api';
 import { initials } from '../../lib/format';
 import { shortcut } from '../../lib/platform';
 import { Modal } from '../../components/Modal';
-import { BoardIcon, CalendarIcon, CloseIcon, CollectionIcon, LockIcon, PeopleIcon } from '../../components/Icons';
+import { BoardIcon, CalendarIcon, CloseIcon, CollectionIcon, KeyIcon, LockIcon, PeopleIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import { FEATURE_GROUPS, type Feature, type FeatureId } from '../../app/features';
 
@@ -11,7 +11,8 @@ const ICONS: Partial<Record<FeatureId, ReactNode>> = {
   people: <PeopleIcon size={17} />,
   'time-off': <CalendarIcon size={17} />,
   boards: <BoardIcon size={17} />,
-  docs: <CollectionIcon size={17} />
+  docs: <CollectionIcon size={17} />,
+  passwords: <KeyIcon size={17} />
 };
 const GROUPS = FEATURE_GROUPS.filter((g) => g.features.length);
 const ALL_IDS = GROUPS.flatMap((g) => g.features.map((f) => f.id));
@@ -42,7 +43,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <span className="vault-tile">{vault.personal ? <LockIcon size={15} /> : initials(vault.name)}</span>
         <div className="stack-xs grow">
           <h2>Settings</h2>
-          <p>Features shown in <b>{vault.name}</b> · only for you, on this computer</p>
+          <p>Features shown in <b>{vault.name}</b> · for everyone who opens this vault</p>
         </div>
         <button className="icon-btn" aria-label="Close" onClick={onClose}><CloseIcon size={16} /></button>
       </header>

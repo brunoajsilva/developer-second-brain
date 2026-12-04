@@ -2,7 +2,7 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { pathExists, writeTextFile } from '../fs/file-store';
-import { readVaultMeta } from '../vault/vault';
+import { readVaultFeatures, readVaultMeta } from '../vault/vault';
 import { VAULT_FILE } from '../vault/layout';
 import type { Settings, VaultInfo, VaultRecord } from '../../shared/types';
 
@@ -84,7 +84,13 @@ export async function getVaultStatuses(settings: Settings): Promise<VaultInfo[]>
     const meta = await readVaultMeta(v.path);
     if (!meta) out.push({ ...v, available: false, reason: `The folder no longer has ${VAULT_FILE}` });
     else if (meta.id !== v.id) out.push({ ...v, available: false, reason: 'The folder holds a different vault' });
-    else out.push({ ...v, name: meta.name || v.name, available: true });
+    else {
+      // the vault's own choice wins; the local copy only covers vaults not migrated yet
+      const shared = await readVaultFeatures(v.path);
+      const hidden = cleanFeatureIds(shared ?? v.hiddenFeatures);
+      const { hiddenFeatures: _local, ...rest } = v;
+      out.push({ ...rest, ...(hidden.length ? { hiddenFeatures: hidden } : {}), name: meta.name || v.name, available: true });
+    }
   }
   return out;
 }

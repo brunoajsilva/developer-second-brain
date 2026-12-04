@@ -3,19 +3,20 @@ import * as path from 'node:path';
 import type { Api } from '../../shared/api';
 import type { IpcResult, UpdateStatus, VaultChange, VaultInfo, VaultRecord } from '../../shared/types';
 import { SettingsStore, cleanFeatureIds, getVaultStatuses } from '../../core/settings/settings-store';
-import { assertCanRegister, createVault, initializeVault, inspectFolder, newVaultId, readVaultMeta } from '../../core/vault/vault';
+import { assertCanRegister, createVault, initializeVault, inspectFolder, newVaultId, readVaultFeatures, readVaultMeta, writeVaultFeatures } from '../../core/vault/vault';
 import { migrateVault } from '../../core/vault/migration';
 import { addTeamMember, listPeople, listTeam, removeTeamMember } from '../../core/vault/team';
 import { VAULT_FILE } from '../../core/vault/layout';
 import { deleteBoard, deleteCard, listAllCards, listBoards, listCards, moveCard, saveBoard, saveCard } from '../../core/boards/boards';
 import {
-  createDoc, createDocFolder, deleteDoc, deleteDocFolder, listDocFolders, listDocs, moveDoc, readDoc, renameDocFolder, saveAttachment, writeDoc
+  createDoc, createDocFolder, deleteDoc, deleteDocFolder, listDocFolders, listDocOrders, listDocs, moveDoc, readDoc, renameDocFolder, saveAttachment, setDocOrder, writeDoc
 } from '../../core/docs/docs';
 import { buildSearchIndex, findBacklinks, searchIndex, type SearchIndex } from '../../core/search/search-index';
 import { listConflicts, resolveConflict } from '../../core/conflicts/conflicts';
 import { deleteTimeOff, listTimeOff, saveTimeOff, setTimeOffAllowance } from '../../core/time-off/time-off';
 import { createReview, deleteFeedback, deleteOneOnOne, deleteReview, readReview, renameReview, writeReview, listOneOnOnes, saveFeedback, readOneOnOne, setOneOnOneAgenda, setOneOnOneCadence, startOneOnOne, writeOneOnOne } from '../../core/one-on-ones/one-on-ones';
 import { pathExists, readTextFile } from '../../core/fs/file-store';
+import { deleteEntry, generatePassword, listEntries, readEntry, saveEntry } from '../../core/passwords/passwords';
 import { ValidationError, resolveInside } from '../../core/fs/paths';
 import { VaultWatcher } from './vault-watcher';
 import { errorToIpcResult } from './to-ipc-result';
@@ -25,6 +26,8 @@ export interface Host {
   pickFolder(title: string): Promise<string | null>;
   revealInFolder(absolutePath: string): void;
   notifyVaultChanged(change: VaultChange): void;
+  /** Puts text on the clipboard and clears it after `clearAfterMs`, unless something else was copied meanwhile. */
+  copyText(text: string, clearAfterMs: number): void;
   updates: {
     status(): UpdateStatus;
     check(): Promise<UpdateStatus>;
@@ -33,6 +36,8 @@ export interface Host {
 }
 
 const MAX_SEARCH_RESULTS = 40;
+/** A copied password leaves the clipboard after this long. */
+const CLIPBOARD_CLEAR_MS = 30_000;
 
 /** All app logic outside the window: vaults, files, search and folder watching. */
 export class AppService {
@@ -66,6 +71,7 @@ export class AppService {
     if (!this.migrated.has(vaultId)) {
       this.migrated.add(vaultId);
       await migrateVault(vault.path);
+      await this.moveFeaturesIntoVault(vault.id, vault.path, vault.hiddenFeatures);
     }
     return vault.path;
   }
@@ -82,7 +88,7 @@ export class AppService {
   private async register(meta: { id: string; name: string }, folder: string, personal?: boolean): Promise<VaultInfo> {
     const previous = (await this.settings.read()).vaults.find((v) => v.id === meta.id);
     const record: VaultRecord = { id: meta.id, name: meta.name, path: folder, personal: personal ?? previous?.personal ?? false };
-    if (previous?.hiddenFeatures?.length) record.hiddenFeatures = previous.hiddenFeatures;
+    if (previous?.hiddenFeatures?.length) record.hiddenFeatures = previous.hiddenFeatures; // moved into the vault by vaultRoot
     await this.settings.update((s) => {
       s.vaults = s.vaults.filter((v) => v.id !== record.id).concat(record);
       s.activeVaultId = record.id;
@@ -91,6 +97,13 @@ export class AppService {
     await this.vaultRoot(record.id);
     this.watcher.watch(record.id, folder);
     return { ...record, available: true };
+  }
+
+  /** Features hidden by older versions lived in the local settings; they move into _vault.md, where the team shares them. */
+  private async moveFeaturesIntoVault(vaultId: string, root: string, local: string[] | undefined): Promise<void> {
+    if (!local) return;
+    if (local.length && (await readVaultFeatures(root)) === null) await writeVaultFeatures(root, cleanFeatureIds(local));
+    await this.settings.update((s) => s.vaults.forEach((v) => { if (v.id === vaultId) delete v.hiddenFeatures; }));
   }
 
   private async forget(vaultId: string): Promise<void> {
@@ -139,14 +152,7 @@ export class AppService {
     },
     setVaultPersonal: async (id, personal) =>
       void (await this.settings.update((s) => s.vaults.forEach((v) => { if (v.id === id) v.personal = !!personal; }))),
-    setVaultFeatures: async (id, hidden) => {
-      const clean = cleanFeatureIds(hidden);
-      await this.settings.update((s) => s.vaults.forEach((v) => {
-        if (v.id !== id) return;
-        if (clean.length) v.hiddenFeatures = clean;
-        else delete v.hiddenFeatures;
-      }));
-    },
+    setVaultFeatures: async (id, hidden) => writeVaultFeatures(await this.vaultRoot(id), cleanFeatureIds(hidden)),
     removeVault: async (id) => {
       await this.settings.update((s) => {
         s.vaults = s.vaults.filter((v) => v.id !== id);
@@ -188,6 +194,8 @@ export class AppService {
     renameDocFolder: async (id, from, to) => renameDocFolder(await this.vaultRoot(id), from, to),
     deleteDocFolder: async (id, p) => deleteDocFolder(await this.vaultRoot(id), p),
     saveAttachment: async (id, docPath, ext, bytes) => saveAttachment(await this.vaultRoot(id), docPath, ext, bytes),
+    listDocOrders: async (id) => listDocOrders(await this.vaultRoot(id)),
+    setDocOrder: async (id, folder, names) => setDocOrder(await this.vaultRoot(id), folder, names),
 
     listTimeOff: async (id) => listTimeOff(await this.vaultRoot(id)),
     saveTimeOff: async (id, person, entry) => saveTimeOff(await this.vaultRoot(id), person, entry),
@@ -208,6 +216,15 @@ export class AppService {
     writeReview: async (id, person, review, text, hash) => writeReview(await this.vaultRoot(id), person, review, text, hash),
     renameReview: async (id, person, review, title) => renameReview(await this.vaultRoot(id), person, review, title),
     deleteReview: async (id, person, review) => deleteReview(await this.vaultRoot(id), person, review),
+
+    listPasswords: async (id) => listEntries(await this.vaultRoot(id)),
+    copyPasswordField: async (id, entryId, field) => {
+      const entry = await readEntry(await this.vaultRoot(id), entryId);
+      this.host.copyText(field === 'username' ? entry.username : entry.password, CLIPBOARD_CLEAR_MS);
+    },
+    savePassword: async (id, input, hash) => saveEntry(await this.vaultRoot(id), input, hash, (await this.currentUser()) || 'Unnamed'),
+    deletePassword: async (id, entryId) => deleteEntry(await this.vaultRoot(id), entryId),
+    generatePassword: async (length) => generatePassword(length),
 
     search: async (query, vaultIds) => {
       const out = [];

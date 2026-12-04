@@ -1,5 +1,5 @@
 // Main process entry: app lifecycle, single instance, global shortcut. Logic lives in services/.
-import { app, BrowserWindow, dialog, globalShortcut, Menu, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, Menu, shell } from 'electron';
 import * as path from 'node:path';
 import { IpcChannel } from '../shared/ipc';
 import { pathExists } from '../core/fs/file-store';
@@ -47,6 +47,10 @@ async function onReady(): Promise<void> {
     },
     revealInFolder: (file) => void pathExists(file).then((ok) => ok && shell.showItemInFolder(file)),
     notifyVaultChanged: (change) => mainWindow?.webContents.send(IpcChannel.vaultChanged, change),
+    copyText: (text, clearAfterMs) => {
+      void clipboard.writeText(text);
+      setTimeout(() => void Promise.resolve(clipboard.readText()).then((now) => { if (now === text) void clipboard.clear(); }), clearAfterMs);
+    },
     updates: { status: () => updateService.current(), check: () => updateService.check(), install: () => updateService.install() }
   });
   await service.start();

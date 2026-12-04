@@ -10,7 +10,7 @@ export function NewPageDialog({ parent: initialParent, onClose }: { parent: stri
   const [title, setTitle] = useState('');
   const [parent, setParent] = useState(initialParent);
   const [error, setError] = useState('');
-  const options = parentOptions(data?.docs ?? [], data?.docFolders ?? [], '');
+  const options = parentOptions(data?.docs ?? [], data?.docFolders ?? []);
   const isSubPage = (data?.docs ?? []).some((d) => d.path === initialParent + '.md');
 
   const create = async () => {

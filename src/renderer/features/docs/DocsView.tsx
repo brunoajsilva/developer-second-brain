@@ -8,8 +8,8 @@ import { useToast } from '../../components/Toast';
 import { ease } from '../../components/motion';
 import { CollectionIcon, EditIcon, InboxIcon, MoreIcon, PlusIcon, TrashIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
-import { baseName, joinPath, parentOf, toFileName, withoutMd } from './doc-paths';
-import { PageTree, buildTree, type TreeActions } from './PageTree';
+import { MAX_PAGE_DEPTH, baseName, fitsUnder, joinPath, mergeOrder, pageLevel, parentOf, placeName, toFileName, withoutMd } from './doc-paths';
+import { PageTree, buildTree, type DropTarget, type TreeActions, type TreeNode } from './PageTree';
 import { PageView } from './PageView';
 
 type Dialog = { kind: 'rename'; key: string; name: string } | { kind: 'delete'; key: string; count: number };
@@ -22,7 +22,9 @@ export function DocsView({ collection, path, onNewPage }: { collection: string; 
   const allFolders = useMemo(() => data?.docFolders ?? [], [data]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; key: string } | null>(null);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const orders = useMemo(() => data?.docOrders ?? {}, [data]);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [error, setError] = useState('');
 
@@ -31,7 +33,8 @@ export function DocsView({ collection, path, onNewPage }: { collection: string; 
   const isLoose = (p: string) => { const i = p.indexOf('/'); return i < 0 || rootPages.has(p.slice(0, i)); };
   const docs = collection ? allDocs.filter((d) => d.path.startsWith(collection + '/')) : allDocs.filter((d) => isLoose(d.path));
   const folders = collection ? allFolders.filter((f) => f === collection || f.startsWith(collection + '/')) : allFolders.filter((f) => rootPages.has(f.split('/')[0]));
-  const tree = useMemo(() => buildTree(docs, collection, folders), [docs, collection, folders]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tree = useMemo(() => buildTree(docs, collection, folders, orders), [docs, collection, folders, orders]); // eslint-disable-line react-hooks/exhaustive-deps
+  const findNode = (key: string, n: TreeNode = tree): TreeNode | null => (n.key === key ? n : n.children.reduce<TreeNode | null>((hit, c) => hit ?? findNode(key, c), null));
 
   // open the collection's overview (or its first page) automatically
   useEffect(() => {
@@ -74,13 +77,28 @@ export function DocsView({ collection, path, onNewPage }: { collection: string; 
       else if (path && (path === key + '.md' || path.startsWith(key + '/'))) openPage(null);
     } catch (e) { fail(e); }
   };
-  const dropOn = (target: string, e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  // the parent a page lands in: the row itself when nesting, otherwise the row's parent ('' at the top of loose pages)
+  const parentFor = (t: DropTarget) => (t.place === 'inside' ? t.key : t.key === collection ? collection : parentOf(t.key));
+  const canDrop = (t: DropTarget, source = dragging) => {
+    if (!source || source === t.key || t.key.startsWith(source + '/')) return false;
+    if (t.place === 'inside' && parentOf(source) === t.key) return false; // already there
+    return fitsUnder(parentFor(t), source, allDocs, allFolders);
+  };
+  /** Moves the page if its parent changes, then saves its place among the new siblings. */
+  const dropOn = async (t: DropTarget) => {
     setDropTarget(null);
-    const source = e.dataTransfer.getData('text/x-page');
-    if (!source || source === target || target.startsWith(source + '/') || parentOf(source) === target) return;
-    void moveNode(source, joinPath(target, baseName(source))).then(reload).catch(fail);
+    const source = dragging;
+    setDragging(null);
+    if (!source || !canDrop(t, source)) return;
+    const parent = parentFor(t);
+    const name = baseName(source);
+    const siblings = (findNode(parent)?.children ?? []).map((c) => baseName(c.key));
+    try {
+      if (parentOf(source) !== parent) await moveNode(source, joinPath(parent, name));
+      if (t.place !== 'inside') await api.setDocOrder(vault.id, parent, mergeOrder(placeName(siblings, name, baseName(t.key), t.place), orders[parent]));
+      else if (orders[parent]?.length) await api.setDocOrder(vault.id, parent, mergeOrder([...siblings.filter((n) => n !== name), name], orders[parent]));
+      reload();
+    } catch (e) { fail(e); reload(); }
   };
   const pagesUnder = (key: string) => allDocs.filter((d) => d.path === key + '.md' || d.path.startsWith(key + '/')).length;
 
@@ -89,13 +107,17 @@ export function DocsView({ collection, path, onNewPage }: { collection: string; 
     open: openPage,
     dropTarget,
     setDropTarget,
-    drop: dropOn,
+    canDrop: (t) => canDrop(t),
+    dragStart: setDragging,
+    dragEnd: () => { setDragging(null); setDropTarget(null); },
+    drop: (t) => void dropOn(t),
+    canNest: (key) => pageLevel(key, allDocs) < MAX_PAGE_DEPTH,
     newSubPage: onNewPage,
     menu: (x, y, key) => setMenu({ x, y, key })
   };
   const isCollectionMenu = !!menu && menu.key === collection;
   const menuEntries: MenuEntry[] = menu ? [
-    { label: isCollectionMenu ? 'New page' : 'New sub-page', icon: <PlusIcon size={15} />, onSelect: () => onNewPage(menu.key) },
+    ...(pageLevel(menu.key, allDocs) < MAX_PAGE_DEPTH ? [{ label: isCollectionMenu ? 'New page' : 'New sub-page', icon: <PlusIcon size={15} />, onSelect: () => onNewPage(menu.key) }] : []),
     { label: isCollectionMenu ? 'Rename collection' : 'Rename', icon: <EditIcon size={15} />, onSelect: () => setDialog({ kind: 'rename', key: menu.key, name: baseName(menu.key) }) },
     { separator: true },
     { label: isCollectionMenu ? 'Delete collection…' : 'Delete…', icon: <TrashIcon size={15} />, danger: true, onSelect: () => setDialog({ kind: 'delete', key: menu.key, count: pagesUnder(menu.key) }) }
@@ -104,8 +126,9 @@ export function DocsView({ collection, path, onNewPage }: { collection: string; 
   return (
     <div className="docs-screen">
       <nav className="pages-panel" aria-label="Pages">
-        <div className={'pages-head' + (dropTarget === '#root' ? ' drop-over' : '')}
-          onDragOver={(e) => { e.preventDefault(); setDropTarget('#root'); }} onDragLeave={() => setDropTarget(null)} onDrop={(e) => dropOn(collection, e)}>
+        <div className={'pages-head' + (dropTarget?.key === collection && dropTarget.place === 'inside' ? ' drop-over' : '')}
+          onDragOver={(e) => { const t = { key: collection, place: 'inside' as const }; if (!canDrop(t)) return; e.preventDefault(); if (dropTarget?.key !== collection) setDropTarget(t); }}
+          onDragLeave={() => setDropTarget(null)} onDrop={(e) => { e.preventDefault(); void dropOn({ key: collection, place: 'inside' }); }}>
           <span className="pages-icon">{collection ? <CollectionIcon size={16} /> : <InboxIcon size={16} />}</span>
           <div className="grow ellipsis">
             <b>{collection ? baseName(collection) : 'Loose pages'}</b>
@@ -118,7 +141,7 @@ export function DocsView({ collection, path, onNewPage }: { collection: string; 
           {docs.length === 0 && <p className="empty-state small">No pages yet. Create the first one with +.</p>}
           <PageTree node={tree} depth={0} activePath={path} collapsed={collapsed} actions={actions} />
         </div>
-        <p className="pages-hint">Drag a page onto another to nest it.</p>
+        <p className="pages-hint">Drag a page to reorder it, or onto another page to make it a sub-page.</p>
       </nav>
 
       <AnimatePresence mode="wait" initial={false}>

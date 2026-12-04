@@ -1,5 +1,5 @@
 import type {
-  Backlink, Board, Card, CardInput, Column, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, SearchResult, Settings, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo
+  Backlink, Board, Card, CardInput, Column, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, PasswordEntry, PasswordInput, SearchResult, Settings, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo
 } from './types';
 
 /**
@@ -26,7 +26,7 @@ export interface Api {
   openFolder(folder: string): Promise<OpenFolderResult>;
   convertFolder(folder: string, name: string, personal: boolean): Promise<VaultInfo>;
   setVaultPersonal(vaultId: string, personal: boolean): Promise<void>;
-  /** Features hidden in this vault, for this person only. Everything not listed is shown. */
+  /** Features hidden in this vault, for everyone who opens it (saved in _vault.md). Everything not listed is shown. */
   setVaultFeatures(vaultId: string, hidden: string[]): Promise<void>;
   removeVault(vaultId: string): Promise<void>;
   locateVault(vaultId: string, folder: string): Promise<VaultInfo>;
@@ -54,6 +54,9 @@ export interface Api {
   renameDocFolder(vaultId: string, from: string, to: string): Promise<void>;
   deleteDocFolder(vaultId: string, path: string): Promise<void>;
   saveAttachment(vaultId: string, docPath: string, extension: string, bytes: Uint8Array): Promise<string>;
+  /** Manual order of each Docs folder that has one, keyed by folder ('' = Docs/: collections and loose pages). */
+  listDocOrders(vaultId: string): Promise<Record<string, string[]>>;
+  setDocOrder(vaultId: string, folder: string, names: string[]): Promise<void>;
 
   // time off (one file per person in "Time off/")
   listTimeOff(vaultId: string): Promise<TimeOffPerson[]>;
@@ -76,6 +79,14 @@ export interface Api {
   writeReview(vaultId: string, person: string, reviewId: string, text: string, expectedHash: string | null): Promise<{ hash: string; modified: number }>;
   renameReview(vaultId: string, person: string, reviewId: string, title: string): Promise<string>;
   deleteReview(vaultId: string, person: string, reviewId: string): Promise<void>;
+
+  // shared passwords (one readable Markdown file per login in Passwords/)
+  listPasswords(vaultId: string): Promise<PasswordEntry[]>;
+  /** Copies the password (or the user) to the clipboard and clears it again after a short while. */
+  copyPasswordField(vaultId: string, id: string, field: 'password' | 'username'): Promise<void>;
+  savePassword(vaultId: string, input: PasswordInput, expectedHash: string | null): Promise<PasswordEntry>;
+  deletePassword(vaultId: string, id: string): Promise<void>;
+  generatePassword(length: number): Promise<string>;
 
   // search and links
   search(query: string, vaultIds: string[]): Promise<SearchResult[]>;

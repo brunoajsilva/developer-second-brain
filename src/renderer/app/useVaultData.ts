@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { api } from '../lib/api';
 import { useLoader } from '../lib/hooks';
+import { sortByOrder } from '../features/docs/doc-paths';
 import type { Board, Card, ConflictCopy, DocSummary, TimeOffPerson } from '../../shared/types';
 
 export interface VaultData {
@@ -11,6 +12,8 @@ export interface VaultData {
   conflicts: ConflictCopy[];
   docFolders: string[];
   timeOff: TimeOffPerson[];
+  /** Manual order of Docs folders ('' = collections and loose pages). */
+  docOrders: Record<string, string[]>;
   /** Parts that could not be loaded, with the reason. Everything else still shows. */
   failures: string[];
 }
@@ -26,12 +29,12 @@ export function useVaultData(vaultId: string | null, tick: number) {
     // each part loads on its own, so one failing call never empties the whole screen
     const failures: string[] = [];
     const safe = <T,>(what: string, p: Promise<T>, fallback: T) => p.catch((e: unknown) => { failures.push(`${what}: ${e instanceof Error ? e.message : String(e)}`); return fallback; });
-    const [boards, cards, docs, people, conflicts, docFolders, timeOff] = await Promise.all([
+    const [boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders] = await Promise.all([
       safe('boards', api.listBoards(vaultId), []), safe('cards', api.listAllCards(vaultId), []), safe('pages', api.listDocs(vaultId), []),
       safe('team', api.listPeople(vaultId), []), safe('sync conflicts', api.listConflicts(vaultId), []), safe('folders', api.listDocFolders(vaultId), []),
-      safe('time off', api.listTimeOff(vaultId), [])
+      safe('time off', api.listTimeOff(vaultId), []), safe('page order', api.listDocOrders(vaultId), {} as Record<string, string[]>)
     ]);
-    return { boards, cards, docs, people, conflicts, docFolders, timeOff, failures };
+    return { boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders, failures };
   }, [vaultId, tick]);
   const data = loader.data;
 
@@ -52,7 +55,7 @@ export function useVaultData(vaultId: string | null, tick: number) {
     };
   }, [data]);
 
-  /** [collection, page count] sorted by name, loose pages last. */
+  /** [collection, page count] in the manual order (then by name), loose pages last. */
   const collections = useMemo(() => {
     const m = new Map<string, number>();
     for (const d of data?.docs ?? []) {
@@ -60,7 +63,8 @@ export function useVaultData(vaultId: string | null, tick: number) {
       m.set(k, (m.get(k) ?? 0) + 1);
     }
     for (const f of data?.docFolders ?? []) if (!f.includes('/') && !m.has(f) && collectionOf(f + '/x') === f) m.set(f, 0);
-    return [...m.entries()].sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0])));
+    const named = sortByOrder([...m.entries()].filter(([k]) => k !== ''), ([k]) => k, data?.docOrders[''])
+    return m.has('') ? [...named, ['', m.get('')!] as [string, number]] : named;
   }, [data, collectionOf]);
 
   return { data, reload: loader.reload, openCountByBoard, collectionOf, collections };

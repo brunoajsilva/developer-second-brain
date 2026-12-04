@@ -7,6 +7,7 @@ export type View =
   | { kind: 'conflicts' }
   | { kind: 'time-off' }
   | { kind: 'people'; person?: string; meeting?: string; review?: string; tab?: PersonTab }
+  | { kind: 'passwords'; entryId?: string }
   | { kind: 'tool'; toolId: string };
 
 const HISTORY_LIMIT = 60;

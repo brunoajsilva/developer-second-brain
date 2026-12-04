@@ -94,7 +94,7 @@ export function CreateLinkedPageDialog({ title, parent: initialParent, onClose }
   const { vault, data, reload, openDoc } = useWorkspace();
   const [parent, setParent] = useState(initialParent);
   const [error, setError] = useState('');
-  const options = parentOptions(data?.docs ?? [], data?.docFolders ?? [], '');
+  const options = parentOptions(data?.docs ?? [], data?.docFolders ?? []);
   const create = async () => {
     const path = joinPath(parent, toFileName(title)) + '.md';
     try {

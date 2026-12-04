@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  createDoc, createDocFolder, deleteDoc, deleteDocFolder, listDocFolders, listDocs, moveDoc, readDoc, renameDocFolder, saveAttachment, vaultFilePath, writeDoc
+  createDoc, createDocFolder, deleteDoc, deleteDocFolder, listDocFolders, listDocOrders, listDocs, moveDoc, parseOrder, readDoc, renameDocFolder, saveAttachment, setDocOrder, vaultFilePath, writeDoc
 } from '../../src/core/docs/docs';
 import { createVault } from '../../src/core/vault/vault';
 import { ConflictError } from '../../src/core/fs/file-store';
@@ -78,5 +78,37 @@ describe('docs', () => {
     expect(vaultFilePath(v, 'Docs/x/_attachments/a.png')).toBe(path.join(v, 'Docs', 'x', '_attachments', 'a.png'));
     expect(() => vaultFilePath(v, '../x')).toThrow();
     expect(() => vaultFilePath(v, '.trash/x')).toThrow();
+  });
+
+  it('keeps a manual order per folder, follows renames and forgets pages that move away', async () => {
+    const v = await vault();
+    await createDoc(v, 'Eng/A.md', '# A');
+    await createDoc(v, 'Eng/B.md', '# B');
+    await createDoc(v, 'Eng/C.md', '# C');
+    await setDocOrder(v, 'Eng', ['C', 'A', 'B', 'C', '', 'x/y']);
+    await setDocOrder(v, '', ['Eng']);
+    expect(await listDocOrders(v)).toMatchObject({ '': ['Eng'], Eng: ['C', 'A', 'B'] });
+    expect(await listDocs(v)).toHaveLength(3); // _order.md is not a page
+
+    await moveDoc(v, 'Eng/A.md', 'Eng/Alpha.md');
+    expect((await listDocOrders(v)).Eng).toEqual(['C', 'Alpha', 'B']);
+    await moveDoc(v, 'Eng/B.md', 'Ops/B.md');
+    expect((await listDocOrders(v)).Eng).toEqual(['C', 'Alpha']);
+    await renameDocFolder(v, 'Eng', 'Engineering');
+    expect((await listDocOrders(v))['']).toEqual(['Engineering']);
+    expect((await listDocOrders(v)).Engineering).toEqual(['C', 'Alpha']);
+
+    await setDocOrder(v, 'Engineering', []);
+    expect((await listDocOrders(v)).Engineering).toBeUndefined();
+    await expect(setDocOrder(v, 'Missing', ['a'])).rejects.toThrow();
+    expect(parseOrder('<!-- note -->\n\n- One\n* Two\n- One\ntext')).toEqual(['One', 'Two']);
+  });
+
+  it('removes a folder left with only its order file', async () => {
+    const v = await vault();
+    await createDoc(v, 'Eng/A/Sub.md', '# Sub');
+    await setDocOrder(v, 'Eng/A', ['Sub']);
+    await deleteDoc(v, 'Eng/A/Sub.md');
+    await expect(fs.stat(path.join(v, 'Docs', 'Eng', 'A'))).rejects.toThrow();
   });
 });
