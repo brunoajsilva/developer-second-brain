@@ -6,7 +6,7 @@ import { readVaultFeatures, readVaultMeta } from '../vault/vault';
 import { VAULT_FILE } from '../vault/layout';
 import type { Settings, VaultInfo, VaultRecord } from '../../shared/types';
 
-export const defaultSettings = (): Settings => ({ userName: '', openLastVault: false, activeVaultId: '', vaults: [], oneOnOneVaultId: '' });
+export const defaultSettings = (): Settings => ({ userName: '', openLastVault: false, activeVaultId: '', vaults: [], oneOnOneVaultId: '', theme: 'stone' });
 
 /** Settings file written by versions before v0.2 (Portuguese keys), next to the current one. */
 export const LEGACY_SETTINGS_FILE = 'definicoes.json';
@@ -64,7 +64,7 @@ function normalize(raw: unknown): Settings {
           return record;
         })
     : [];
-  return { userName: String(j.userName ?? ''), openLastVault: j.openLastVault === true, activeVaultId: String(j.activeVaultId ?? ''), vaults, oneOnOneVaultId: String(j.oneOnOneVaultId ?? '') };
+  return { userName: String(j.userName ?? ''), openLastVault: j.openLastVault === true, activeVaultId: String(j.activeVaultId ?? ''), vaults, oneOnOneVaultId: String(j.oneOnOneVaultId ?? ''), theme: j.theme === 'classic' ? 'classic' : 'stone' };
 }
 
 /** Unique, non-empty feature ids; anything else is dropped. */

@@ -7,7 +7,7 @@ import { tempDir } from '../core/helpers';
 const services: AppService[] = [];
 async function service(copied: string[] = []) {
   const dir = await tempDir('service');
-  const s = new AppService(path.join(dir, 'settings.json'), { pickFolder: async () => null, revealInFolder: () => undefined, notifyVaultChanged: () => undefined, copyText: (text) => void copied.push(text),
+  const s = new AppService(path.join(dir, 'settings.json'), { pickFolder: async () => null, revealInFolder: () => undefined, notifyVaultChanged: () => undefined, copyText: (text) => void copied.push(text), applyTheme: () => undefined,
     updates: { status: () => ({ mode: 'off', current: '0.0.0', state: 'idle' }), check: async () => ({ mode: 'off', current: '0.0.0', state: 'idle' }), install: async () => undefined } });
   services.push(s);
   return { s, dir };
@@ -86,7 +86,7 @@ describe('AppService', () => {
     raw.vaults[0].hiddenFeatures = ['docs'];
     await fs.writeFile(settingsFile, JSON.stringify(raw));
     // a new start of the app, as after updating from a version that kept them locally
-    const s2 = new AppService(settingsFile, { pickFolder: async () => null, revealInFolder: () => undefined, notifyVaultChanged: () => undefined, copyText: () => undefined,
+    const s2 = new AppService(settingsFile, { pickFolder: async () => null, revealInFolder: () => undefined, notifyVaultChanged: () => undefined, copyText: () => undefined, applyTheme: () => undefined,
       updates: { status: () => ({ mode: 'off', current: '0.0.0', state: 'idle' }), check: async () => ({ mode: 'off', current: '0.0.0', state: 'idle' }), install: async () => undefined } });
     services.push(s2);
     expect(await s2.invoke('listBoards', [a.value.id])).toMatchObject({ ok: true });

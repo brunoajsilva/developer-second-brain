@@ -5,7 +5,8 @@ import { IpcChannel } from '../shared/ipc';
 import { pathExists } from '../core/fs/file-store';
 import { AppService } from './services/app-service';
 import { UpdateService } from './services/update-service';
-import { createMainWindow, devServerUrl } from './window';
+import { applyWindowTheme, createMainWindow, devServerUrl } from './window';
+import type { Theme } from '../shared/types';
 import { applyContentSecurityPolicy } from './security';
 import { handleVaultProtocol, registerVaultScheme } from './vault-protocol';
 import { registerIpcHandlers } from './ipc';
@@ -17,9 +18,11 @@ registerVaultScheme();
 let mainWindow: BrowserWindow | null = null;
 let service: AppService | undefined;
 let updates: UpdateService | undefined;
+/** Last known theme, so a window opened later (macOS dock click) starts with the right chrome. */
+let theme: Theme = 'stone';
 
 function openWindow(): BrowserWindow {
-  const win = createMainWindow();
+  const win = createMainWindow(theme);
   win.on('closed', () => (mainWindow = null));
   return win;
 }
@@ -51,9 +54,14 @@ async function onReady(): Promise<void> {
       void clipboard.writeText(text);
       setTimeout(() => void Promise.resolve(clipboard.readText()).then((now) => { if (now === text) void clipboard.clear(); }), clearAfterMs);
     },
-    updates: { status: () => updateService.current(), check: () => updateService.check(), install: () => updateService.install() }
+    updates: { status: () => updateService.current(), check: () => updateService.check(), install: () => updateService.install() },
+    applyTheme: (next) => {
+      theme = next;
+      if (mainWindow) applyWindowTheme(mainWindow, next);
+    }
   });
   await service.start();
+  theme = (await service.api.getSettings()).theme;
 
   registerIpcHandlers(service);
   handleVaultProtocol((id) => service!.vaultRoot(id));

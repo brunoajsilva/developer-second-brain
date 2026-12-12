@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import type { Api } from '../../shared/api';
-import type { IpcResult, UpdateStatus, VaultChange, VaultInfo, VaultRecord } from '../../shared/types';
+import type { IpcResult, Theme, UpdateStatus, VaultChange, VaultInfo, VaultRecord } from '../../shared/types';
 import { SettingsStore, cleanFeatureIds, getVaultStatuses } from '../../core/settings/settings-store';
 import { assertCanRegister, createVault, initializeVault, inspectFolder, newVaultId, readVaultFeatures, readVaultMeta, writeVaultFeatures } from '../../core/vault/vault';
 import { migrateVault } from '../../core/vault/migration';
@@ -28,6 +28,8 @@ export interface Host {
   notifyVaultChanged(change: VaultChange): void;
   /** Puts text on the clipboard and clears it after `clearAfterMs`, unless something else was copied meanwhile. */
   copyText(text: string, clearAfterMs: number): void;
+  /** Fits the window chrome (macOS window buttons, background) to the theme. */
+  applyTheme(theme: Theme): void;
   updates: {
     status(): UpdateStatus;
     check(): Promise<UpdateStatus>;
@@ -126,6 +128,11 @@ export class AppService {
     checkForUpdates: async () => this.host.updates.check(),
     installUpdate: async () => this.host.updates.install(),
     setOneOnOneVault: async (id) => void (await this.settings.update((s) => void (s.oneOnOneVaultId = id))),
+    setTheme: async (theme) => {
+      const next = theme === 'classic' ? 'classic' : 'stone';
+      await this.settings.update((s) => void (s.theme = next));
+      this.host.applyTheme(next);
+    },
 
     listVaults: async () => getVaultStatuses(await this.settings.read()),
     pickFolder: (title) => this.host.pickFolder(title),

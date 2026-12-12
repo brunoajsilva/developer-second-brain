@@ -1,5 +1,5 @@
 import type {
-  Backlink, Board, Card, CardInput, Column, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, PasswordEntry, PasswordInput, SearchResult, Settings, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo
+  Backlink, Board, Card, CardInput, Column, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, PasswordEntry, PasswordInput, SearchResult, Settings, Theme, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo
 } from './types';
 
 /**
@@ -13,6 +13,8 @@ export interface Api {
   setOpenLastVault(value: boolean): Promise<void>;
   setActiveVault(vaultId: string): Promise<void>;
   setOneOnOneVault(vaultId: string): Promise<void>;
+  /** Saves the theme and moves the window's own controls to match it. */
+  setTheme(theme: Theme): Promise<void>;
   /** App updates (from GitHub releases). */
   getUpdateStatus(): Promise<UpdateStatus>;
   checkForUpdates(): Promise<UpdateStatus>;

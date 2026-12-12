@@ -5,6 +5,8 @@ import { shortcut } from '../../lib/platform';
 import { Modal } from '../../components/Modal';
 import { BoardIcon, CalendarIcon, CloseIcon, CollectionIcon, KeyIcon, LockIcon, PeopleIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
+import { applyTheme } from '../../lib/theme';
+import type { Theme } from '../../../shared/types';
 import { FEATURE_GROUPS, type Feature, type FeatureId } from '../../app/features';
 
 const ICONS: Partial<Record<FeatureId, ReactNode>> = {
@@ -14,12 +16,14 @@ const ICONS: Partial<Record<FeatureId, ReactNode>> = {
   docs: <CollectionIcon size={17} />,
   passwords: <KeyIcon size={17} />
 };
+const THEMES: { id: Theme; label: string }[] = [{ id: 'stone', label: 'Stone' }, { id: 'classic', label: 'Classic' }];
 const GROUPS = FEATURE_GROUPS.filter((g) => g.features.length);
 const ALL_IDS = GROUPS.flatMap((g) => g.features.map((f) => f.id));
 
 /** Settings of the open vault: which features show in the sidebar, Today, ⌘K and the New menu. */
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
-  const { vault, refreshSettings } = useWorkspace();
+  const { vault, settings, refreshSettings } = useWorkspace();
+  const [theme, setTheme] = useState<Theme>(settings.theme);
   // optimistic: the switch moves at once, the file is written behind it
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(vault.hiddenFeatures ?? []));
   const [error, setError] = useState('');
@@ -36,6 +40,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     save(next);
   };
   const shown = ALL_IDS.filter((id) => !hidden.has(id)).length;
+  const changeTheme = (next: Theme) => {
+    const previous = theme;
+    setTheme(next);
+    applyTheme(next);
+    api.setTheme(next).then(refreshSettings).catch((e) => { setTheme(previous); applyTheme(previous); setError(errorMessage(e)); });
+  };
 
   return (
     <Modal onClose={onClose} className="settings">
@@ -49,6 +59,17 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       </header>
 
       <div className="settings-body">
+        <section className="settings-group" aria-label="Appearance">
+          <header className="settings-group-head"><h3>Appearance</h3><span className="hint">On this computer</span></header>
+          <div className="segmented full" role="radiogroup" aria-label="Theme">
+            {THEMES.map((t) => (
+              <button key={t.id} role="radio" aria-checked={theme === t.id} className={theme === t.id ? 'on' : ''} onClick={() => theme !== t.id && changeTheme(t.id)}>
+                <span className={'theme-swatch ' + t.id} aria-hidden />{t.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
         <div className="settings-summary">
           <span><b>{shown}</b> of {ALL_IDS.length} shown</span>
           <span className="meter" aria-hidden>{ALL_IDS.map((id) => <i key={id} className={hidden.has(id) ? '' : 'on'} />)}</span>

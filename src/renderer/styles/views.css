@@ -174,6 +174,10 @@
 .editor-frame { display: flex; flex-direction: column; min-height: 460px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
 .editor-frame:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 .editor-hint { padding: 8px 14px; font-size: 12px; color: var(--ink-3); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+/* "Sub-page of …" above a sub-page's content; sits close to the title it introduces */
+.page-parent { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-bottom: -22px; font-size: 12.5px; color: var(--ink-3); }
+.page-parent b { font-weight: 500; color: var(--ink-2); }
+.page-parent:hover, .page-parent:hover b { color: var(--accent); }
 .subpages, .page-content > .backlinks { display: flex; flex-direction: column; gap: 10px; }
 .page-content > .backlinks { padding-top: 20px; border-top: 1px solid var(--line); }
 .subpage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
@@ -616,3 +620,6 @@ a.btn { text-decoration: none; }
 .cal-handle.start::after { left: 2px; }
 .cal-handle.end::after { right: 2px; }
 .cal-bar:hover .cal-handle::after { opacity: 1; }
+
+/* Today hero (stone theme): hidden in the classic theme, which keeps its greeting header */
+.today-hero { display: none; }

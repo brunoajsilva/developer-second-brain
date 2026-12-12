@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { api } from '../lib/api';
 import { useWindowKey } from '../lib/hooks';
 import { isMac } from '../lib/platform';
+import { applyTheme } from '../lib/theme';
 import { ToastProvider, useToast } from '../components/Toast';
 import { view as viewMotion, ease } from '../components/motion';
 import type { MenuEntry } from '../components/Menu';
@@ -18,6 +19,7 @@ import { TodayView } from '../features/today/TodayView';
 import { BoardView } from '../features/boards/BoardView';
 import { BoardSettingsDialog, NewBoardDialog, TeamDialog } from '../features/boards/BoardDialogs';
 import { DocsView } from '../features/docs/DocsView';
+import { parentOf, withoutMd } from '../features/docs/doc-paths';
 import { NewPageDialog } from '../features/docs/NewPageDialog';
 import { CreateLinkedPageDialog, EditCollectionDialog, NewCollectionDialog } from '../features/docs/CollectionDialogs';
 import { CommandPalette, type PaletteTarget } from '../features/search/CommandPalette';
@@ -54,6 +56,7 @@ function Root() {
     const [s, v] = await Promise.all([api.getSettings(), api.listVaults()]);
     setSettings(s);
     setVaults(v);
+    applyTheme(s.theme);
     return { s, v };
   }, []);
 
@@ -209,7 +212,17 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
   if (view.kind === 'board') crumbs.push({ label: 'Boards' }, { label: currentBoard?.name ?? view.boardId });
   if (view.kind === 'docs') {
     crumbs.push({ label: view.collection || 'Loose pages', onClick: () => go({ kind: 'docs', collection: view.collection, path: null }) });
-    if (view.path) crumbs.push({ label: data?.docs.find((d) => d.path === view.path)?.title ?? view.path });
+    if (view.path) {
+      // parent pages come between the collection and the page, so a sub-page shows where it sits
+      const docs = data?.docs ?? [];
+      const ancestors = [];
+      for (let key = parentOf(withoutMd(view.path)); key; key = parentOf(key)) {
+        const parent = docs.find((d) => withoutMd(d.path) === key);
+        if (parent) ancestors.unshift(parent);
+      }
+      for (const parent of ancestors) crumbs.push({ label: parent.title, onClick: () => go({ kind: 'docs', collection: view.collection, path: parent.path }) });
+      crumbs.push({ label: docs.find((d) => d.path === view.path)?.title ?? view.path });
+    }
   }
 
   const boardsOn = enabled('boards');
@@ -254,6 +267,7 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
   return (
     <WorkspaceContext.Provider value={workspace}>
       <div className="shell">
+        <div className="titlebar-strip drag" aria-hidden="true" />
         <Sidebar view={view} collapsed={collapsed} onToggle={toggleSidebar} onSearch={() => setPalette(true)} onSwitchVault={onSwitchVault} onOpenVault={onOpenVault}
           onEditCollection={(c) => setDialog({ kind: 'edit-collection', collection: c })} openCountByBoard={openCountByBoard} collections={collections} myOpenCount={myOpenCount} />
         <div className="main-column">

@@ -188,14 +188,13 @@ export function Sidebar({ view, collapsed, onToggle, onSearch, onSwitchVault, on
 function NavGroup({ title, collapsed, onAdd, addLabel, children }: { title?: string; collapsed?: boolean; onAdd?: () => void; addLabel?: string; children: ReactNode }) {
   return (
     <div className="nav-group">
-      {title && (collapsed
-        ? <div className="nav-divider" />
-        : (
-          <div className="nav-title">
-            <span className="grow">{title}</span>
-            {onAdd && <button className="icon-btn tiny" onClick={onAdd} aria-label={addLabel} title={addLabel}><PlusIcon size={14} /></button>}
-          </div>
-        ))}
+      {title && <div className="nav-divider" />}
+      {title && !collapsed && (
+        <div className="nav-title">
+          <span className="grow">{title}</span>
+          {onAdd && <button className="icon-btn tiny" onClick={onAdd} aria-label={addLabel} title={addLabel}><PlusIcon size={14} /></button>}
+        </div>
+      )}
       {children}
     </div>
   );

@@ -19,6 +19,9 @@ export interface VaultInfo extends VaultRecord {
   reason?: string;
 }
 
+/** The look of the app: 'stone' (warm, floating panels) or 'classic' (the original white and blue). */
+export type Theme = 'stone' | 'classic';
+
 export interface Settings {
   userName: string;
   openLastVault: boolean;
@@ -26,6 +29,7 @@ export interface Settings {
   vaults: VaultRecord[];
   /** Vault that holds this person's private 1:1 notes ('' = not chosen yet). */
   oneOnOneVaultId: string;
+  theme: Theme;
 }
 
 export interface Column {

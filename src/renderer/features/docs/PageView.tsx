@@ -11,7 +11,7 @@ import { useToast } from '../../components/Toast';
 import { MarkdownEditor } from '../../components/markdown/MarkdownEditor';
 import { MarkdownView, toggleTaskOnLine } from '../../components/markdown/MarkdownView';
 import { spring } from '../../components/motion';
-import { EditIcon, FolderOpenIcon, InProgressIcon, LinkIcon, MoreIcon, PageIcon, PlusIcon, ReadIcon, TrashIcon } from '../../components/Icons';
+import { EditIcon, FolderOpenIcon, InProgressIcon, LinkIcon, MoreIcon, PageIcon, ParentPageIcon, PlusIcon, ReadIcon, TrashIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import { MAX_PAGE_DEPTH, baseName, joinPath, pageLevel, parentOf, parentOptions, toFileName, withoutMd } from './doc-paths';
 import type { ConflictData, DocFile, FileVersion } from '../../../shared/types';
@@ -71,6 +71,7 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
   const title = docs.find((d) => d.path === path)?.title || baseName(withoutMd(path));
   const backlinks = useLoader(() => api.backlinks(vault.id, { kind: 'doc', title, ref: path }), [vault.id, path, tick, title]);
   const subPages = docs.filter((d) => parentOf(d.path) === withoutMd(path));
+  const parentPage = docs.find((d) => withoutMd(d.path) === parentOf(withoutMd(path)));
   const dir = parentOf(path);
 
   // outline follows the reading position
@@ -117,6 +118,11 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
         {error && <p className="banner error" onClick={() => setError('')}>{error}</p>}
 
         <div className="page-content">
+          {parentPage && (
+            <button className="page-parent" onClick={() => openDoc(parentPage.path)} title={`Open ${parentPage.title}`}>
+              <ParentPageIcon size={13} />Sub-page of <b>{parentPage.title}</b>
+            </button>
+          )}
           {mode === 'edit'
             ? (
               <div className="editor-frame">

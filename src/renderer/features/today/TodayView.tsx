@@ -8,6 +8,7 @@ import { boardName, columnOf, isDoneCard } from '../../app/useVaultData';
 import { useWorkspace } from '../../app/workspace';
 import { TYPE_SHORT, addDays, outOn, todayIso } from '../time-off/calendar';
 import type { Board, Card } from '../../../shared/types';
+import { TodayHero } from './TodayHero';
 
 const WEEK_MS = 7 * 86_400_000;
 const byDue = (a: Card, b: Card) => (a.due || '9').localeCompare(b.due || '9');
@@ -54,7 +55,8 @@ export function TodayView() {
   return (
     <div className="page-scroll">
       <div className="page-wide stack-xl">
-        <header className="today-head">
+        {boardsOn && <TodayHero boards={boards} cards={cards} />}
+        <header className={'today-head' + (boardsOn ? ' has-hero' : '')}>
           <p className="today-date">{today}</p>
           <h1>{greeting()}{me ? `, ${firstName(me)}` : ''}</h1>
           {!boardsOn

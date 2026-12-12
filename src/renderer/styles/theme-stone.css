@@ -1,0 +1,504 @@
+/*
+ * Stone theme: warm canvas, cream panels with large radii, black pills for the active state,
+ * soft colours only for data. Active when <html data-theme="stone">; without it the classic tokens apply.
+ */
+:root[data-theme='stone'] {
+  --canvas: #ddd6c9; /* a step darker so cards and the sheet stand out */
+  --surface: #f6f3ec; /* cards: 1.3:1 against the canvas */
+  --surface-2: #fffefc; /* the sheet and inner blocks: near-white */
+  --surface-3: #ebe5d9;
+  --hover: rgba(31, 29, 26, 0.05);
+  --press: rgba(31, 29, 26, 0.09);
+  --line: #e2dcd0;
+  --line-strong: #d3cbbb;
+
+  --ink: #1f1d1a;
+  --ink-2: #5f594f; /* 6.4:1 on surface, 4.8:1 on canvas */
+  --ink-3: #6f685c; /* 5:1 on surface, 3.8:1 on canvas */
+  --on-ink: #f5f2eb;
+
+  /* the active state is ink; the accent is the app icon's blue, kept for links, focus and selection only */
+  --accent: #2d4bf0;
+  --accent-strong: #1f37c9;
+  --accent-soft: #e3e6f6;
+  --accent-ring: rgba(45, 75, 240, 0.24);
+  --highlight: #f7ddb5;
+  --highlight-strong: #f0c98c;
+
+  --ok: #3f7a46;
+  --ok-soft: #dcebd9;
+  --warn: #8a5a0a;
+  --warn-soft: #f7e2c0;
+  --danger: #b42e24; /* saturated so it never reads as the rose data colour */
+  --danger-soft: #fbd6cf;
+  --code-ink: #8a4524;
+
+  /* data colours from the reference: sage, rose, apricot, sand */
+  --data-sage: #86b98a;
+  --data-rose: #efa7a2;
+  --data-apricot: #f0a268;
+  --data-sand: #d9cbb0;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 24px -14px rgba(60, 45, 20, 0.35);
+  --shadow-pop: 0 1px 2px rgba(60, 45, 20, 0.08), 0 14px 34px -12px rgba(60, 45, 20, 0.3);
+  --shadow-dialog: 0 2px 6px rgba(60, 45, 20, 0.08), 0 32px 80px -20px rgba(60, 45, 20, 0.4);
+  --shadow-lift: 0 1px 1px rgba(60, 45, 20, 0.05), 0 6px 16px -8px rgba(60, 45, 20, 0.25);
+
+  /* code, JSON, JWT and diffs sit on a near-white neutral so syntax colours stay true */
+  --surface-code: #fdfcfa;
+
+  --font: 'Outfit Variable', 'Outfit', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Shell: the sidebar floats as a cream panel on the canvas */
+[data-theme='stone'] .shell { padding: 12px 0 12px 12px; gap: 4px; }
+[data-theme='stone'] .sidebar {
+  background: var(--surface); border-right: 0; border-radius: var(--radius-xl); box-shadow: var(--shadow-card);
+  padding: 14px 10px 12px;
+}
+/* macOS: the window buttons sit on the canvas, in line with the top bar; the panel starts below them */
+[data-theme='stone'] .shell { position: relative; }
+[data-theme='stone'].mac .sidebar { margin-top: calc(var(--topbar) - 12px); height: auto; padding-top: 14px; }
+[data-theme='stone'].mac .titlebar-strip { display: block; position: absolute; top: 0; left: 0; width: 276px; height: var(--topbar); z-index: 1; }
+[data-theme='stone'].mac .shell:has(.sidebar.collapsed) .titlebar-strip { width: 80px; }
+
+[data-theme='stone'] .vault-switch { border-radius: var(--radius-pill); }
+[data-theme='stone'] .vault-tile { border-radius: 50%; box-shadow: none; font-weight: 600; }
+[data-theme='stone'] .vault-name { font-weight: 500; font-size: 14.5px; }
+
+[data-theme='stone'] .search-trigger { background: var(--surface-2); border: 0; border-radius: var(--radius-pill); height: 36px; padding: 0 12px; margin: 2px 2px 8px; }
+[data-theme='stone'] .search-trigger:hover { color: var(--ink-2); background: var(--surface-3); }
+[data-theme='stone'] .search-trigger kbd { background: transparent; border: 0; color: var(--ink-3); }
+
+/* categories: a thin divider, then a small title with a round black add button */
+[data-theme='stone'] .sidebar-scroll { gap: 0; }
+[data-theme='stone'] .sidebar:not(.collapsed) .nav-group > .nav-divider { display: block; }
+[data-theme='stone'] .nav-divider { margin: 10px 10px 9px; }
+[data-theme='stone'] .nav-title { height: 24px; padding: 0 6px 0 12px; font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
+[data-theme='stone'] .nav-title .icon-btn { opacity: 1; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--on-ink); }
+[data-theme='stone'] .nav-title .icon-btn:hover { background: #000; color: var(--on-ink); }
+
+[data-theme='stone'] .nav-item { height: 34px; padding: 0 12px; border-radius: var(--radius-pill); font-size: 13.5px; }
+[data-theme='stone'] .nav-item.active { color: var(--on-ink); font-weight: 500; }
+[data-theme='stone'] .nav-pill { background: var(--ink); box-shadow: none; }
+[data-theme='stone'] .nav-item.active .nav-icon { color: var(--on-ink); }
+[data-theme='stone'] .nav-item.active .nav-count { color: #bdb5a6; }
+[data-theme='stone'] .nav-empty { border-radius: var(--radius-md); }
+[data-theme='stone'] .nav-empty:hover { border-color: var(--ink); color: var(--ink); }
+
+[data-theme='stone'] .conflict-alert,
+[data-theme='stone'] .update-alert { border-radius: var(--radius-pill); padding: 9px 12px; margin: 0 2px 8px; }
+[data-theme='stone'] .update-alert { background: var(--surface-2); color: var(--ink); }
+[data-theme='stone'] .update-alert:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+[data-theme='stone'] .sidebar-foot { padding: 8px 2px 0; }
+[data-theme='stone'] .user-btn { border-radius: var(--radius-pill); }
+[data-theme='stone'] .icon-btn { border-radius: var(--radius-pill); }
+
+/* top bar sits on the canvas; crumbs read as soft pills */
+[data-theme='stone'] .crumb button,
+[data-theme='stone'] .crumb > span:not(.crumb-sep) { border-radius: var(--radius-pill); padding: 4px 10px; }
+[data-theme='stone'] .nav-title .icon-btn svg { width: 11px; height: 11px; }
+
+/* ── Base components ─────────────────────────────────────────────── */
+
+/* buttons: pills; one colour for action, so primary is black like every active state; secondary a soft cream one */
+[data-theme='stone'] .btn { height: 36px; padding: 0 16px; border-radius: var(--radius-pill); background: var(--surface-2); border-color: transparent; box-shadow: none; font-weight: 500; }
+[data-theme='stone'] .btn:hover:not(:disabled) { background: var(--surface-3); border-color: transparent; }
+[data-theme='stone'] .btn.small { height: 30px; padding: 0 12px; }
+[data-theme='stone'] .btn.primary,
+[data-theme='stone'] .btn.ink { background: var(--ink); border-color: var(--ink); color: var(--on-ink); box-shadow: none; }
+[data-theme='stone'] .btn.primary:hover:not(:disabled),
+[data-theme='stone'] .btn.ink:hover:not(:disabled) { background: #000; border-color: #000; }
+[data-theme='stone'] .btn.ghost { background: transparent; }
+[data-theme='stone'] .btn.ghost:hover:not(:disabled) { background: var(--hover); }
+[data-theme='stone'] .btn.danger:not(.ghost):hover:not(:disabled) { background: #8a2a23; border-color: #8a2a23; }
+
+[data-theme='stone'] .icon-btn.tiny { border-radius: 50%; }
+[data-theme='stone'] .icon-btn.bordered { border: 0; background: var(--surface); box-shadow: var(--shadow-card); width: 36px; height: 36px; }
+
+/* inputs: light fields without hard borders; focus shows an ink ring */
+[data-theme='stone'] .input,
+[data-theme='stone'] .search-field,
+[data-theme='stone'] .tag-input { background: var(--surface-2); border-color: transparent; border-radius: var(--radius); }
+[data-theme='stone'] .input { height: 38px; padding: 0 13px; }
+[data-theme='stone'] textarea.input { padding: 10px 13px; }
+[data-theme='stone'] .input:hover,
+[data-theme='stone'] .search-field:hover,
+[data-theme='stone'] .tag-input:hover { border-color: var(--line-strong); }
+[data-theme='stone'] .input:focus,
+[data-theme='stone'] .search-field:focus-within,
+[data-theme='stone'] .tag-input:focus-within { background: #fff; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+[data-theme='stone'] .search-field { border-radius: var(--radius-pill); height: 34px; padding: 0 13px; }
+[data-theme='stone'] .field { font-weight: 500; }
+
+/* segmented controls: black pill marks the chosen option (Write / Preview, filters) */
+[data-theme='stone'] .segmented { background: var(--surface-2); border-radius: var(--radius-pill); padding: 4px; }
+[data-theme='stone'] .segmented button { border-radius: var(--radius-pill); padding: 0 12px; }
+[data-theme='stone'] .segmented button.on { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+[data-theme='stone'] .segmented button.on .n { color: #bdb5a6; }
+[data-theme='stone'] .segmented button.on.high { background: var(--danger); color: #fff; }
+
+[data-theme='stone'] .chip-toggle { border-radius: var(--radius-pill); border-color: transparent; background: var(--surface-2); }
+[data-theme='stone'] .chip-toggle:hover { border-color: var(--line-strong); }
+[data-theme='stone'] .chip-toggle.on { background: var(--ink); color: var(--on-ink); }
+
+/* tags and pills use the soft data colours */
+[data-theme='stone'] .pill { height: 22px; padding: 0 10px; background: var(--surface-3); }
+[data-theme='stone'] .chip { background: var(--surface-3); color: var(--ink); }
+[data-theme='stone'] .chip button:hover { background: var(--press); }
+
+/* feedback */
+[data-theme='stone'] .banner { border-radius: var(--radius-md); }
+[data-theme='stone'] .empty-cta { border-radius: var(--radius-lg); border-color: var(--line-strong); }
+[data-theme='stone'] .empty-cta:hover { border-color: var(--ink); color: var(--ink); background: var(--surface-2); }
+
+/* dialogs: cream sheets with the large radius, warm scrim */
+[data-theme='stone'] .scrim { background: rgba(40, 32, 20, 0.28); }
+[data-theme='stone'] .dialog { background: var(--surface); border: 0; border-radius: var(--radius-xl); }
+[data-theme='stone'] .dialog:not(.settings, .palette, .capture) { padding: 22px 24px 20px; }
+[data-theme='stone'] .dialog-head h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+
+/* menus and toasts */
+[data-theme='stone'] .menu { background: rgba(255, 254, 252, 0.97); border-color: rgba(60, 45, 20, 0.08); border-radius: var(--radius-lg); padding: 6px; }
+[data-theme='stone'] .menu-item { border-radius: var(--radius-pill); padding: 0 12px; }
+[data-theme='stone'] .menu-item.active { background: var(--surface-3); }
+[data-theme='stone'] .mini-tile { border-radius: 50%; }
+[data-theme='stone'] .toast { border-radius: var(--radius-pill); padding: 11px 18px; color: var(--on-ink); }
+
+/* switch: black track with a white knob when on */
+[data-theme='stone'] .switch { background: #d6cfc1; }
+[data-theme='stone'] .switch:hover { background: #cbc3b3; }
+[data-theme='stone'] .switch.on { background: var(--ink); }
+[data-theme='stone'] .switch.on:hover { background: #000; }
+
+/* settings dialog */
+[data-theme='stone'] .settings-head,
+[data-theme='stone'] .settings-foot { border-color: var(--line); }
+[data-theme='stone'] .settings-head .vault-tile { border-radius: 50%; }
+[data-theme='stone'] .settings-head h2 { font-size: 20px; letter-spacing: -0.02em; }
+[data-theme='stone'] .settings-foot { background: transparent; }
+[data-theme='stone'] .settings-summary { background: var(--surface-2); border: 0; border-radius: var(--radius-lg); }
+[data-theme='stone'] .settings-summary .meter i.on { background: var(--data-sage); }
+[data-theme='stone'] .settings-list { border: 0; border-radius: var(--radius-lg); background: var(--surface-2); }
+[data-theme='stone'] .settings-row { background: var(--surface-2); padding: 12px 14px; }
+[data-theme='stone'] .settings-row:hover { background: var(--surface-3); }
+[data-theme='stone'] .settings-icon { border-radius: 50%; background: var(--surface-3); color: var(--ink); }
+
+/* command palette */
+[data-theme='stone'] .palette-input { height: 58px; border-color: var(--line); }
+[data-theme='stone'] .palette-row { border-radius: var(--radius-md); }
+[data-theme='stone'] .palette-highlight { background: var(--surface-3); }
+[data-theme='stone'] .palette-icon { border-radius: 50%; background: var(--surface-2); }
+[data-theme='stone'] .palette-row.active .palette-icon { background: var(--ink); color: var(--on-ink); }
+
+/* quick capture */
+[data-theme='stone'] .capture-input { font-size: 20px; letter-spacing: -0.02em; }
+[data-theme='stone'] .capture-foot { background: transparent; border-color: var(--line); }
+[data-theme='stone'] .inline-select select { border: 0; border-radius: var(--radius-pill); background: var(--surface-2); padding: 0 10px; }
+
+/* links stay blue so they are told apart from text */
+[data-theme='stone'] .link,
+[data-theme='stone'] .settings-group-head .link-btn { color: var(--accent); }
+[data-theme='stone'] .update-alert .link { color: var(--accent); }
+
+/* technical surfaces: neutral near-white, hairline border */
+[data-theme='stone'] .prose pre,
+[data-theme='stone'] .code-block,
+[data-theme='stone'] .preview-text pre,
+[data-theme='stone'] .diff-pane { background: var(--surface-code); border-color: var(--line); }
+[data-theme='stone'] code { background: var(--surface-3); }
+
+/* ── Screens ─────────────────────────────────────────────────────── */
+
+/* time off types: deeper tones of the reference palette, white text stays ≥ 4.4:1 */
+:root[data-theme='stone'] {
+  --to-vacation: #3d5fc4;
+  --to-vacation-soft: #e3e6f6;
+  --to-sick: #c24f47;
+  --to-sick-soft: #f8dcd8;
+  --to-training: #7f55b5;
+  --to-training-soft: #ece2f6;
+  --to-leave: #357a50;
+  --to-leave-soft: #dcebd9;
+  --to-other: #a2611a;
+  --to-other-soft: #f6e2c6;
+}
+
+/* shared scaffolding: cream cards, big light headings */
+[data-theme='stone'] .panel,
+[data-theme='stone'] .list-panel { background: var(--surface); border: 0; border-radius: var(--radius-xl); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .panel { padding: 8px 8px 12px; }
+[data-theme='stone'] .panel-head h2 { font-size: 15px; font-weight: 500; }
+[data-theme='stone'] .list-row { border-radius: var(--radius-md); }
+[data-theme='stone'] .view-head h1,
+[data-theme='stone'] .board-head h1,
+[data-theme='stone'] .tool-head h1,
+[data-theme='stone'] .time-off-head h1,
+[data-theme='stone'] .person-head h1 { font-size: 32px; font-weight: 600; letter-spacing: -0.03em; }
+[data-theme='stone'] .due { border-radius: var(--radius-pill); padding: 2px 9px; }
+
+/* screens with a list panel and a stage (Docs, Passwords, People): two floating cards */
+[data-theme='stone'] .pages-panel,
+[data-theme='stone'] .people-panel { background: var(--surface); border-right: 0; border-radius: var(--radius-xl); box-shadow: var(--shadow-card); margin: 0 0 0 8px; overflow: hidden; }
+[data-theme='stone'] .page-stage,
+[data-theme='stone'] .person-stage { background: var(--surface-2); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); margin: 0 12px 0 12px; overflow: hidden; }
+[data-theme='stone'] .pages-icon { border: 0; border-radius: 50%; background: var(--surface-2); }
+[data-theme='stone'] .page-article { background: transparent; }
+[data-theme='stone'] .page-toolbar { background: rgba(255, 254, 252, 0.9); }
+
+/* active rows in those panels: black pill, like the sidebar */
+[data-theme='stone'] .tree-pill { background: var(--ink); box-shadow: none; }
+[data-theme='stone'] .tree-row,
+[data-theme='stone'] .person-row,
+[data-theme='stone'] .pw-row { border-radius: var(--radius-pill); }
+[data-theme='stone'] .tree-row.active,
+[data-theme='stone'] .person-row:has(> .tree-pill) { color: var(--on-ink); }
+[data-theme='stone'] .tree-row.active .faint,
+[data-theme='stone'] .person-row:has(> .tree-pill) .faint,
+[data-theme='stone'] .person-row:has(> .tree-pill) .muted { color: #bdb5a6; }
+[data-theme='stone'] .pw-row.active { background: var(--ink); color: var(--on-ink); box-shadow: none; }
+[data-theme='stone'] .pw-row.active .faint { color: #bdb5a6; }
+
+/* Boards */
+[data-theme='stone'] .column { background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .column.drop-over { background: var(--accent-soft); border-color: var(--accent-ring); }
+[data-theme='stone'] .column-head { padding: 14px 12px 8px 16px; }
+[data-theme='stone'] .column-head h2 { font-size: 14.5px; font-weight: 500; }
+[data-theme='stone'] .column-body { padding: 2px 10px 12px; }
+[data-theme='stone'] .column-empty { border-radius: var(--radius-lg); }
+[data-theme='stone'] .add-card { border-radius: var(--radius-pill); padding: 0 12px; }
+[data-theme='stone'] .card-tile { background: var(--surface-2); border-color: transparent; border-radius: var(--radius-md); box-shadow: none; padding: 13px 13px 11px; }
+[data-theme='stone'] .card-tile:hover { background: #fff; border-color: transparent; box-shadow: var(--shadow-lift); }
+[data-theme='stone'] .card-tile.selected { border-color: var(--accent); }
+[data-theme='stone'] .card-tags button { border-radius: var(--radius-pill); padding: 0 9px; }
+[data-theme='stone'] .card-tags button.on { background: var(--ink); color: var(--on-ink); }
+[data-theme='stone'] .progress-track { background: var(--surface-3); }
+[data-theme='stone'] .progress-fill { background: var(--data-sage); }
+[data-theme='stone'] .inline-add { background: #fff; border-radius: var(--radius-md); }
+[data-theme='stone'] .column-row { background: var(--surface-2); border-radius: var(--radius-md); }
+
+/* card dialog */
+[data-theme='stone'] .card-dialog { background: var(--surface-2); border: 0; border-radius: var(--radius-xl); }
+[data-theme='stone'] .card-dialog-top { border-color: var(--line); }
+[data-theme='stone'] .title-input { font-weight: 600; letter-spacing: -0.03em; }
+[data-theme='stone'] .card-props { background: var(--surface); border-color: var(--line-strong); }
+[data-theme='stone'] .status-list button { border-radius: var(--radius-pill); }
+[data-theme='stone'] .status-list button.on { color: var(--on-ink); font-weight: 500; }
+[data-theme='stone'] .status-pill { background: var(--ink); box-shadow: none; }
+[data-theme='stone'] .ref-chip { border: 0; border-radius: var(--radius-pill); background: var(--surface-2); }
+[data-theme='stone'] .ref-chip:hover { background: #fff; color: var(--accent); }
+
+/* People */
+[data-theme='stone'] .count-pill { background: var(--surface-3); color: var(--ink); }
+[data-theme='stone'] .store-note { border: 0; border-radius: var(--radius-md); background: var(--surface-2); }
+[data-theme='stone'] .store-note.shared { background: var(--warn-soft); }
+[data-theme='stone'] .composer { border: 0; border-radius: var(--radius-lg); background: var(--surface); }
+[data-theme='stone'] .composer:focus-within { background: #fff; box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 4px var(--accent-ring); }
+[data-theme='stone'] .feedback-item { border: 0; border-radius: var(--radius-md); background: var(--surface); }
+[data-theme='stone'] .meeting-card { border: 0; border-radius: var(--radius-lg); background: var(--surface); }
+[data-theme='stone'] .meeting-card:hover { background: #fff; }
+[data-theme='stone'] .meeting-date { border-radius: var(--radius-md); background: var(--ink); color: var(--on-ink); }
+[data-theme='stone'] .agenda li,
+[data-theme='stone'] .actions-list li { border-radius: var(--radius-md); }
+[data-theme='stone'] .review-new { border: 0; border-radius: var(--radius-lg); background: var(--surface); }
+[data-theme='stone'] .review-icon { border-radius: 50%; }
+
+/* Passwords */
+[data-theme='stone'] .pw-search { border: 0; border-radius: var(--radius-pill); background: var(--surface-2); height: 34px; padding: 0 12px; }
+[data-theme='stone'] .pw-avatar { border-radius: 50%; }
+[data-theme='stone'] .pw-row.active .pw-avatar { background: rgba(245, 242, 235, 0.16); color: var(--on-ink); }
+[data-theme='stone'] .pw-detail h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.025em; }
+[data-theme='stone'] .pw-fields { border: 0; border-radius: var(--radius-lg); background: var(--surface); }
+
+/* Time off: calendar, map and balances on cream cards; today is a black circle */
+[data-theme='stone'] .cal,
+[data-theme='stone'] .time-map { background: var(--surface); border: 0; border-radius: var(--radius-xl); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .cal-head { background: transparent; }
+[data-theme='stone'] .cal-day.weekend,
+[data-theme='stone'] .map-cell.weekend,
+[data-theme='stone'] .map-day-head.weekend,
+[data-theme='stone'] .year-cell.weekend { background: var(--surface-3); }
+[data-theme='stone'] .cal-num { border-radius: 50%; }
+[data-theme='stone'] .cal-day.today .cal-num { background: var(--ink); color: var(--on-ink); }
+[data-theme='stone'] .map-day-head.today b { background: var(--ink); border-radius: var(--radius-pill); }
+[data-theme='stone'] .map-cell.today { box-shadow: inset 2px 0 0 var(--ink), inset -2px 0 0 var(--ink); }
+[data-theme='stone'] .year-cell.today { box-shadow: inset 2px 0 0 var(--ink); }
+[data-theme='stone'] .cal-day.active,
+[data-theme='stone'] .cal-day:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+[data-theme='stone'] .cal-bar,
+[data-theme='stone'] .map-bar { border-radius: var(--radius-pill); box-shadow: none; }
+[data-theme='stone'] .map-person,
+[data-theme='stone'] .map-header { background: var(--surface); }
+[data-theme='stone'] .period-title { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+[data-theme='stone'] .balance-chip { color: var(--to-vacation); }
+[data-theme='stone'] .balance-bar { background: var(--surface-3); }
+[data-theme='stone'] .balance-bar .planned { background: repeating-linear-gradient(135deg, var(--to-vacation) 0 3px, #9db0e6 3px 6px); }
+[data-theme='stone'] .time-off-summary { border-radius: var(--radius-md); }
+[data-theme='stone'] .reason-chip { border-color: transparent; background: var(--surface-2); }
+
+/* Tools: technical panels on the neutral code surface */
+[data-theme='stone'] .tool-input,
+[data-theme='stone'] .tool-result { background: var(--surface-code); border: 0; border-radius: var(--radius-xl); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .tool-result.empty { background: transparent; border: 1.5px dashed var(--line-strong); box-shadow: none; }
+[data-theme='stone'] .tool-bar,
+[data-theme='stone'] .result-head { border-color: var(--line); }
+[data-theme='stone'] .tool-bar h2 { font-size: 14px; font-weight: 500; }
+[data-theme='stone'] .tool-status,
+[data-theme='stone'] .tool-options { background: var(--surface); border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
+[data-theme='stone'] .json-error { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
+[data-theme='stone'] .kind-badge { border-radius: 50%; }
+[data-theme='stone'] .code-block-bar { background: var(--surface-2); }
+[data-theme='stone'] .dropzone { border-radius: var(--radius-xl); }
+[data-theme='stone'] .drop-card { border-radius: var(--radius-pill); }
+[data-theme='stone'] .key-input { border-color: transparent; background: var(--surface-2); border-radius: var(--radius-md); }
+[data-theme='stone'] .verify-result,
+[data-theme='stone'] .jwt-status { border-radius: var(--radius-md); }
+[data-theme='stone'] .preview-canvas { border-radius: var(--radius-lg); }
+
+/* Conflicts: the diff panes already use the code surface; rows match the lists */
+[data-theme='stone'] .diff-pane { border-radius: var(--radius-md); }
+
+/* Vault picker */
+[data-theme='stone'] .continue { border: 0; border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .continue:hover { box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 5px var(--accent-ring); }
+[data-theme='stone'] .continue-cta { border-radius: var(--radius-pill); padding: 0 8px 0 16px; background: var(--ink); color: var(--on-ink); }
+[data-theme='stone'] .action-icon.accent { background: var(--ink); color: var(--on-ink); }
+[data-theme='stone'] .action-tile { border: 0; border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .action-tile:hover { background: #fff; }
+[data-theme='stone'] .action-icon { border-radius: 50%; }
+[data-theme='stone'] .vault-list li { border-radius: var(--radius-pill); }
+[data-theme='stone'] .picker-intro h1 { font-weight: 600; }
+/* the floating stage is the container: the detail fills it instead of stopping at 680px */
+[data-theme='stone'] .pw-detail { max-width: none; padding: 28px 32px 48px; }
+/* the docs card is one container: the outline column shares the page background, no divider */
+[data-theme='stone'] .outline { background: transparent; border-left: 0; }
+[data-theme='stone'] .outline-mark { background: var(--ink); }
+[data-theme='stone'] .page-toolbar { border-bottom-color: transparent; }
+[data-theme='stone'] .subpage { border: 0; border-radius: var(--radius-lg); background: var(--surface); }
+[data-theme='stone'] .subpage:hover { background: #fff; box-shadow: var(--shadow-lift); }
+[data-theme='stone'] .page-content > .backlinks { border-top-color: var(--line); }
+
+/* Docs page list: top-level pages are cards; sub-pages hang under them on a thin guide line */
+[data-theme='stone'] .pages-scroll { padding: 4px 10px 12px; }
+[data-theme='stone'] .tree[role='tree'] { gap: 6px; }
+[data-theme='stone'] .tree[role='tree'] > li > .tree-row { height: 40px; border-radius: var(--radius-md); background: var(--surface-2); }
+[data-theme='stone'] .tree[role='tree'] > li > .tree-row:hover { background: var(--surface-3); }
+[data-theme='stone'] .tree[role='tree'] > li > .tree-row.active { background: transparent; }
+[data-theme='stone'] .tree[role='tree'] > li > .tree-row .tree-pill { border-radius: var(--radius-md); }
+[data-theme='stone'] .tree .tree { gap: 1px; margin: 4px 0 2px 19px; padding-left: 8px; border-left: 1.5px solid var(--line); }
+[data-theme='stone'] .tree .tree .tree-row { padding-left: 2px !important; height: 32px; font-size: 13px; }
+[data-theme='stone'] .tree .tree .tree-label { font-size: 13px; }
+[data-theme='stone'] .tree-row.drop-over { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+[data-theme='stone'] .pages-head { padding: 14px 12px 10px 14px; }
+[data-theme='stone'] .pages-head b { font-size: 15px; font-weight: 500; }
+[data-theme='stone'] .pages-hint { font-size: 11.5px; }
+
+/* the sheet: plain, generous margins */
+[data-theme='stone'] .page-content { padding: 36px calc(var(--gutter) + 24px) 80px; }
+[data-theme='stone'] .prose h1 { font-weight: 600; }
+[data-theme='stone'] .prose h2, [data-theme='stone'] .prose h3, [data-theme='stone'] .prose h4 { font-weight: 600; }
+[data-theme='stone'] .editor-frame { border-color: var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
+[data-theme='stone'] .editor-hint { background: var(--surface); border-color: var(--line); }
+[data-theme='stone'] .subpages h3 { font-size: 13px; font-weight: 500; }
+
+/* ── Today ───────────────────────────────────────────────────────── */
+[data-theme='stone'] .today-hero { display: flex; flex-direction: column; gap: 14px; }
+/* the hero replaces the greeting; the summary line stays for its blocked/overdue note */
+[data-theme='stone'] .today-head.has-hero { display: none; }
+
+[data-theme='stone'] .hero-card { display: flex; align-items: center; gap: 28px; padding: 22px 28px; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .hero-title { flex: 1; min-width: 0; }
+[data-theme='stone'] .hero-title h1 { font-size: 44px; font-weight: 600; letter-spacing: -0.035em; line-height: 1; }
+[data-theme='stone'] .hero-title p { margin-top: 8px; font-size: 13.5px; color: var(--ink-3); }
+[data-theme='stone'] .stones { flex: none; }
+[data-theme='stone'] .stones-shadow { fill: rgba(60, 45, 20, 0.12); }
+[data-theme='stone'] .stones-empty { fill: var(--surface-3); }
+[data-theme='stone'] .hero-total { width: 230px; flex: none; }
+[data-theme='stone'] .hero-total > b { display: block; font-size: 52px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+[data-theme='stone'] .hero-total > p { margin: 6px 0 10px; font-size: 12px; color: var(--ink-3); }
+[data-theme='stone'] .hero-total li { display: flex; align-items: center; gap: 8px; height: 22px; font-size: 12.5px; }
+[data-theme='stone'] .hero-total li i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+[data-theme='stone'] .hero-total li button { flex: 1; min-width: 0; text-align: left; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-theme='stone'] .hero-total li button:hover { color: var(--ink); }
+[data-theme='stone'] .hero-total li span { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+
+[data-theme='stone'] .week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+[data-theme='stone'] .week-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 0 10px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .week-name { font-size: 11.5px; color: var(--ink-3); }
+[data-theme='stone'] .week-ring { position: relative; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; }
+[data-theme='stone'] .week-ring svg { position: absolute; inset: 0; }
+[data-theme='stone'] .week-ring b { position: relative; font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+[data-theme='stone'] .ring-track { fill: none; stroke: var(--line); stroke-width: 2.5; }
+[data-theme='stone'] .ring-fill { fill: none; stroke: var(--ink-2); stroke-width: 2.5; stroke-linecap: round; }
+[data-theme='stone'] .week-day.future .week-ring b { color: var(--ink-3); }
+[data-theme='stone'] .week-day.today { background: var(--ink); }
+[data-theme='stone'] .week-day.today .week-name { color: #bdb5a6; }
+[data-theme='stone'] .week-day.today .week-ring b { color: var(--on-ink); }
+[data-theme='stone'] .week-day.today .ring-track { stroke: rgba(245, 242, 235, 0.22); }
+[data-theme='stone'] .week-day.today .ring-fill { stroke: var(--on-ink); }
+[data-theme='stone'] .week-away { position: absolute; top: 9px; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--to-vacation); }
+
+[data-theme='stone'] .hero-boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; padding: 20px 24px; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); }
+[data-theme='stone'] .hero-board { display: flex; flex-direction: column; min-width: 0; }
+[data-theme='stone'] .hero-board header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 500; }
+[data-theme='stone'] .hero-board header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-theme='stone'] .hero-board header b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+[data-theme='stone'] .hero-bar { height: 4px; margin: 8px 0 8px; border-radius: 3px; background: var(--line); overflow: hidden; }
+[data-theme='stone'] .hero-bar i { display: block; height: 100%; border-radius: 3px; }
+[data-theme='stone'] .hero-sub { font-size: 11.5px; color: var(--ink-3); margin-bottom: 6px; }
+[data-theme='stone'] .hero-board li { display: flex; align-items: center; gap: 9px; padding: 4px 0; font-size: 13px; min-width: 0; }
+[data-theme='stone'] .hero-board li i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+[data-theme='stone'] .hero-board li.done { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+[data-theme='stone'] .hero-open { align-self: flex-start; margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
+[data-theme='stone'] .hero-open:hover { color: var(--ink); }
+
+/* the "now" card, previously lime: a black card, the strongest thing on the page */
+[data-theme='stone'] .now { background: var(--ink); color: var(--on-ink); border-radius: var(--radius-xl); }
+[data-theme='stone'] .now::after { display: none; }
+[data-theme='stone'] .now-where,
+[data-theme='stone'] .now-meta { color: #bdb5a6; }
+[data-theme='stone'] .now-dot { background: var(--data-apricot); }
+[data-theme='stone'] .segments i { background: rgba(245, 242, 235, 0.2); }
+[data-theme='stone'] .segments i.on { background: var(--data-apricot); }
+[data-theme='stone'] .now .btn:not(.ink) { background: rgba(245, 242, 235, 0.12); border-color: transparent; color: var(--on-ink); }
+[data-theme='stone'] .now .btn:not(.ink):hover { background: rgba(245, 242, 235, 0.2); }
+[data-theme='stone'] .now .btn.ink { background: var(--on-ink); border-color: var(--on-ink); color: var(--ink); }
+[data-theme='stone'] .now .btn.ink:hover:not(:disabled) { background: #fff; border-color: #fff; }
+
+[data-theme='stone'] .card-group h3 { font-size: 13px; font-weight: 500; }
+[data-theme='stone'] .card-row { border-radius: var(--radius-pill); height: 40px; }
+[data-theme='stone'] .card-row-title { font-weight: 400; }
+[data-theme='stone'] .today-grid { gap: 14px; }
+
+/* card dialog contrast: white sheet for the notes, cream side panel, so the fields on it read as white wells */
+[data-theme='stone'] .card-dialog-top { background: var(--surface-2); }
+[data-theme='stone'] .card-props .input,
+[data-theme='stone'] .card-props .tag-input,
+[data-theme='stone'] .card-props .segmented { background: var(--surface-2); border-color: var(--line); }
+[data-theme='stone'] .card-props .input:hover,
+[data-theme='stone'] .card-props .tag-input:hover { border-color: var(--line-strong); }
+[data-theme='stone'] .prop-label { font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+[data-theme='stone'] .status-list button { color: var(--ink); }
+/* the chosen status stays black even before or without the sliding pill */
+[data-theme='stone'] .status-list button.on { background: var(--ink); color: var(--on-ink); }
+[data-theme='stone'] .prop-meta { border-color: var(--line-strong); color: var(--ink-3); }
+[data-theme='stone'] .card-props .chip { background: var(--surface-3); }
+
+/* checklist boxes: a visible outline on white */
+[data-theme='stone'] .prose li.task > .task-box,
+[data-theme='stone'] .prose li.task > p > .task-box { border-color: var(--ink-3); background-color: var(--surface-2); }
+[data-theme='stone'] .prose li.task .task-box:checked { background-color: var(--ink); border-color: var(--ink); }
+
+/* board columns: room around the cards so a selected card's outline and ring are not clipped by the scroll area */
+[data-theme='stone'] .column-body { padding: 6px 10px 14px; gap: 10px; }
+[data-theme='stone'] .card-tile.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+/* columns end level with the sidebar: the shell already leaves 12px below */
+[data-theme='stone'] .board-screen { padding-bottom: 0; }
+[data-theme='stone'] .columns { padding: 0 4px 2px; margin: 0 -4px; }

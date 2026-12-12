@@ -2,6 +2,7 @@
 export {
   ArrowLeft as BackIcon,
   ArrowRight as ForwardIcon,
+  CornerLeftUp as ParentPageIcon,
   Check as CheckIcon,
   CheckCircle2 as DoneIcon,
   ChevronDown as ChevronDownIcon,
