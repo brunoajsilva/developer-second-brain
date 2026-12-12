@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, errorMessage } from '../../lib/api';
 import { firstName } from '../../lib/format';
@@ -12,7 +12,10 @@ import type { TimeOffEntry, TimeOffPerson } from '../../../shared/types';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAY = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-type Scale = 'month' | 'year';
+type Scale = 'calendar' | 'month' | 'year';
+const WEEKDAY_LONG = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const fmtDay = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}`;
+const halfLabel = (h?: 'am' | 'pm') => (h === 'am' ? 'morning' : h === 'pm' ? 'afternoon' : '');
 
 /** Everyone who can be on the map: the team, people with time off, and me first. */
 export function usePeople(): string[] {
@@ -30,7 +33,7 @@ export function TimeOffView() {
   const people = usePeople();
   const records = useMemo(() => data?.timeOff ?? [], [data]);
   const today = todayIso();
-  const [scale, setScale] = useState<Scale>('month');
+  const [scale, setScale] = useState<Scale>('calendar');
   const [cursor, setCursor] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
   const [draft, setDraft] = useState<TimeOffDraft | null>(null);
   const [direction, setDirection] = useState(1);
@@ -55,17 +58,18 @@ export function TimeOffView() {
           <div className="stack-xs grow">
             <h1>Time off</h1>
             <p className="muted">
-              {outToday.length ? <>Out today: {outToday.map((o) => `${firstName(o.person)} (${TYPE_SHORT[o.entry.type].toLowerCase()}${o.entry.half ? `, ${o.entry.half === 'am' ? 'morning' : 'afternoon'}` : ''})`).join(', ')}.</> : 'Everyone is in today.'} Drag across the days on someone’s row to book time off.
+              {outToday.length ? <>Out today: {outToday.map((o) => `${firstName(o.person)} (${TYPE_SHORT[o.entry.type].toLowerCase()}${o.entry.half ? `, ${o.entry.half === 'am' ? 'morning' : 'afternoon'}` : ''})`).join(', ')}.</> : 'Everyone is in today.'} Drag across days to book time off; drag a bar to move it or pull its edges to resize.
             </p>
           </div>
           <div className="period-nav">
-            <button className="icon-btn bordered" aria-label={scale === 'month' ? 'Previous month' : 'Previous year'} onClick={() => step(-1)}><BackIcon size={16} /></button>
+            <button className="icon-btn bordered" aria-label={scale === 'year' ? 'Previous year' : 'Previous month'} onClick={() => step(-1)}><BackIcon size={16} /></button>
             <button className="btn" onClick={goToday}>Today</button>
-            <button className="icon-btn bordered" aria-label={scale === 'month' ? 'Next month' : 'Next year'} onClick={() => step(1)}><ForwardIcon size={16} /></button>
-            <h2 className="period-title">{scale === 'month' ? `${MONTHS[cursor.month - 1]} ${cursor.year}` : cursor.year}</h2>
+            <button className="icon-btn bordered" aria-label={scale === 'year' ? 'Next year' : 'Next month'} onClick={() => step(1)}><ForwardIcon size={16} /></button>
+            <h2 className="period-title">{scale === 'year' ? cursor.year : `${MONTHS[cursor.month - 1]} ${cursor.year}`}</h2>
           </div>
           <div className="segmented">
-            <button className={scale === 'month' ? 'on' : ''} onClick={() => setScale('month')}>Month</button>
+            <button className={scale === 'calendar' ? 'on' : ''} onClick={() => setScale('calendar')}>Calendar</button>
+            <button className={scale === 'month' ? 'on' : ''} onClick={() => setScale('month')}>Timeline</button>
             <button className={scale === 'year' ? 'on' : ''} onClick={() => setScale('year')}>Year</button>
           </div>
           <button className="btn primary" onClick={() => setDraft({ person: me, start: today, end: today })}><PlusIcon size={15} />Add time off</button>
@@ -74,11 +78,13 @@ export function TimeOffView() {
         <Legend />
 
         <AnimatePresence mode="wait" custom={direction} initial={false}>
-          <motion.div key={`${scale}-${cursor.year}-${scale === 'month' ? cursor.month : ''}`} custom={direction}
+          <motion.div key={`${scale}-${cursor.year}-${scale === 'year' ? '' : cursor.month}`} custom={direction}
             initial={{ opacity: 0, x: direction * 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: direction * -10 }} transition={ease}>
-            {scale === 'month'
+            {scale === 'calendar'
+              ? <MonthCalendar year={cursor.year} month={cursor.month} people={people} recordOf={recordOf} today={today} onBook={setDraft} onChanged={reload} />
+              : scale === 'month'
               ? <MonthMap year={cursor.year} month={cursor.month} people={people} recordOf={recordOf} today={today} onBook={setDraft} />
-              : <YearMap year={cursor.year} people={people} recordOf={recordOf} today={today} onOpenMonth={(m) => { setCursor({ year: cursor.year, month: m }); setScale('month'); }} />}
+              : <YearMap year={cursor.year} people={people} recordOf={recordOf} today={today} onOpenMonth={(m) => { setCursor({ year: cursor.year, month: m }); setScale('calendar'); }} />}
           </motion.div>
         </AnimatePresence>
 
@@ -117,6 +123,207 @@ function segmentsFor(record: TimeOffPerson, days: string[]): Segment[] {
       clippedStart: e.start < first,
       clippedEnd: e.end > last
     }));
+}
+
+interface DayEntry { person: string; entry: TimeOffEntry }
+
+/** A classic month calendar (Monday first): who is away shows up as chips inside each day, with a side panel for the selected day. */
+type CalDrag =
+  | { kind: 'create'; anchor: string; to: string }
+  | { kind: 'move' | 'start' | 'end'; anchor: string; to: string; person: string; entry: TimeOffEntry };
+const diffDays = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+/** The day cell under the pointer (bars sit on top of the cells, so ask the document for the whole stack). */
+const dateAt = (x: number, y: number) => document.elementsFromPoint(x, y).map((el) => (el as HTMLElement).dataset?.date).find(Boolean);
+/** The period a drag would result in. */
+function dragRange(d: CalDrag): [string, string] {
+  if (d.kind === 'create') return d.anchor <= d.to ? [d.anchor, d.to] : [d.to, d.anchor];
+  const { start, end } = d.entry;
+  if (d.kind === 'move') { const n = diffDays(d.anchor, d.to); return [addDays(start, n), addDays(end, n)]; }
+  if (d.kind === 'start') return [d.to < end ? d.to : end, end];
+  return [start, d.to > start ? d.to : start];
+}
+
+function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged }: {
+  year: number; month: number; people: string[]; recordOf: (p: string) => TimeOffPerson; today: string; onBook: (d: TimeOffDraft) => void; onChanged: () => void;
+}) {
+  const { vault } = useWorkspace();
+  const [drag, setDrag] = useState<CalDrag | null>(null);
+  const [error, setError] = useState('');
+  const justDragged = useRef(false);
+  const moved = !!drag && drag.to !== drag.anchor;
+  const range = drag && moved ? dragRange(drag) : null;
+
+  useEffect(() => {
+    if (!drag) return;
+    const move = (e: MouseEvent) => {
+      const d = dateAt(e.clientX, e.clientY);
+      if (d) setDrag((cur) => (cur && cur.to !== d ? { ...cur, to: d } : cur));
+    };
+    const up = () => {
+      setDrag(null);
+      if (drag.to === drag.anchor) return;
+      justDragged.current = true;
+      setTimeout(() => { justDragged.current = false; }, 0);
+      const [start, end] = dragRange(drag);
+      if (drag.kind === 'create') { onBook({ person: people[0] ?? '', start, end }); return; }
+      const e = drag.entry;
+      setError('');
+      api.saveTimeOff(vault.id, drag.person, { id: e.id, type: e.type, start, end, ...(e.half && start === end ? { half: e.half } : {}), note: e.note })
+        .then(onChanged).catch((err) => setError(errorMessage(err)));
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrag(null); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); window.removeEventListener('keydown', esc); };
+  }, [drag, people, vault.id, onBook, onChanged]);
+  const startDrag = (e: React.MouseEvent, kind: 'move' | 'start' | 'end', person: string, entry: TimeOffEntry) => {
+    if (e.button !== 0) return;
+    const at = dateAt(e.clientX, e.clientY);
+    if (!at) return;
+    if (kind !== 'move') e.stopPropagation();
+    setDrag({ kind, anchor: at, to: at, person, entry });
+  };
+  const first = iso(year, month, 1);
+  const count = daysInMonth(year, month);
+  const lead = (dayOfWeek(first) + 6) % 7; // Monday = 0
+  const weeks = Math.ceil((lead + count) / 7);
+  const cells = useMemo(() => Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i - lead)), [first, lead, weeks]);
+  const monthKey = first.slice(0, 7);
+  const [selected, setSelected] = useState(() => (today.startsWith(monthKey) ? today : first));
+  const active = selected.startsWith(monthKey) ? selected : first;
+
+  const book = (d: string) => { setSelected(d); onBook({ person: people[0] ?? '', start: d, end: d }); };
+  const weekBars = (days: string[]) => {
+    const segs = people
+      .flatMap((person) => recordOf(person).entries
+        .filter((e) => e.start <= days[6] && e.end >= days[0])
+        .map((entry) => ({ person, entry, from: entry.start < days[0] ? 0 : days.indexOf(entry.start), to: entry.end > days[6] ? 6 : days.indexOf(entry.end), cs: entry.start < days[0], ce: entry.end > days[6] })))
+      .sort((x, y) => x.from - y.from || (y.to - y.from) - (x.to - x.from) || x.person.localeCompare(y.person));
+    const laneEnd: number[] = [];
+    return segs.map((sg) => {
+      let lane = laneEnd.findIndex((end) => end < sg.from);
+      if (lane < 0) lane = laneEnd.length;
+      laneEnd[lane] = sg.to;
+      return { ...sg, lane };
+    });
+  };
+  const outOnDay = (d: string): DayEntry[] => people.flatMap((person) => entriesOn(recordOf(person), d).map((entry) => ({ person, entry })));
+  const threshold = Math.max(2, Math.ceil(people.length * 0.4));
+
+  // Everything that touches this month, soonest first, for the agenda below the grid.
+  const monthStart = first;
+  const monthEnd = iso(year, month, count);
+  const agenda = people
+    .flatMap((person) => recordOf(person).entries.filter((e) => e.start <= monthEnd && e.end >= monthStart).map((entry) => ({ person, entry })))
+    .sort((a, b) => a.entry.start.localeCompare(b.entry.start) || a.person.localeCompare(b.person));
+
+  const dayItems = outOnDay(active);
+  const activeHoliday = holidayOn(active);
+
+  return (
+    <div className="cal-layout">
+      {error && <p className="banner error inset" style={{ gridColumn: '1 / -1' }}>{error}</p>}
+      <div className={'cal' + (drag ? ' dragging' : '')} role="grid" aria-label={`Time off in ${MONTHS[month - 1]} ${year}`}>
+        <div className="cal-head" role="row">{WEEKDAY_LONG.map((w) => <div key={w} role="columnheader">{w}</div>)}</div>
+        <div className="cal-body">
+          {Array.from({ length: weeks }, (_, w) => {
+            const days = cells.slice(w * 7, w * 7 + 7);
+            const bars = weekBars(days);
+            const lanes = bars.reduce((n, x) => Math.max(n, x.lane + 1), 0);
+            return (
+              <div key={days[0]} className="cal-week" style={{ gridTemplateRows: `30px repeat(${lanes}, 22px) minmax(8px, 1fr)` }}>
+                {days.map((d, i) => {
+                  const inMonth = d.startsWith(monthKey);
+                  const h = holidayOn(d);
+                  const away = outOnDay(d).length;
+                  const crowded = inMonth && isWorkingDay(d) && away >= threshold;
+                  return (
+                    <div key={d} role="gridcell" tabIndex={inMonth ? 0 : -1} aria-selected={d === active}
+                      aria-label={`${d}${h ? ', ' + h.name : ''}${away ? `, ${away} away` : ''}`}
+                      className={'cal-day' + (inMonth ? '' : ' outside') + (isWeekend(d) ? ' weekend' : '') + (h && !h.optional ? ' holiday' : '') + (d === today ? ' today' : '') + (d === active ? ' active' : '') + (crowded ? ' crowded' : '') + (range && d >= range[0] && d <= range[1] ? ' selecting' : '')}
+                      data-date={d}
+                      style={{ gridColumn: i + 1, gridRow: '1 / -1' }}
+                      onMouseDown={(e) => { if (inMonth && e.button === 0 && !(e.target as HTMLElement).closest('.cal-add')) { e.preventDefault(); setDrag({ kind: 'create', anchor: d, to: d }); } }}
+                      onClick={() => { if (inMonth && !justDragged.current) setSelected(d); }}
+                      onDoubleClick={() => inMonth && book(d)}
+                      onKeyDown={(e) => { if (inMonth && e.key === 'Enter') { e.preventDefault(); setSelected(d); } }}>
+                      <div className="cal-day-top">
+                        <b className="cal-num">{Number(d.slice(8))}</b>
+                        {inMonth && h && <span className="cal-holiday" title={h.name + (h.optional ? ' (optional)' : '')}>{h.name}</span>}
+                        {crowded && <span className="cal-count" title={`${away} people away`}>{away}</span>}
+                        {inMonth && <button className="cal-add" aria-label={`Add time off on ${d}`} title="Add time off" onClick={(e) => { e.stopPropagation(); book(d); }}><PlusIcon size={12} /></button>}
+                      </div>
+                    </div>
+                  );
+                })}
+                {bars.map(({ person, entry, from, to, lane, cs, ce }) => (
+                  <button key={person + entry.id + days[0]} className={`cal-bar ${entry.type}${entry.half ? ' half ' + entry.half : ''}${cs ? ' clip-start' : ''}${ce ? ' clip-end' : ''}${drag && drag.kind !== 'create' && drag.entry.id === entry.id ? ' dragging' : ''}`}
+                    onMouseDown={(e) => startDrag(e, 'move', person, entry)}
+                    style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2 }}
+                    title={`${person}: ${TYPE_LABELS[entry.type]} · ${entry.start}${entry.end !== entry.start ? ' to ' + entry.end : ''}${entry.half ? ` (${halfLabel(entry.half)})` : ''}${entry.note ? ' · ' + entry.note : ''}`}
+                    onClick={() => { if (justDragged.current) return; setSelected(entry.start >= monthStart && entry.start <= monthEnd ? entry.start : days[from]); onBook({ person, start: entry.start, end: entry.end, entry }); }}>
+                    {!cs && <span className="cal-handle start" onMouseDown={(e) => startDrag(e, 'start', person, entry)} onClick={(e) => e.stopPropagation()} />}
+                    <span className="ellipsis">{firstName(person)}{entry.half ? ` · ${entry.half === 'am' ? 'AM' : 'PM'}` : ''}{to > from && entry.note ? ` · ${entry.note}` : ''}</span>
+                    {!ce && <span className="cal-handle end" onMouseDown={(e) => startDrag(e, 'end', person, entry)} onClick={(e) => e.stopPropagation()} />}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <aside className="cal-side">
+        <section className="panel cal-panel">
+          <header className="cal-panel-head">
+            <div className="stack-xs grow">
+              <h2>{fmtDay(active)} <span className="muted">· {WEEKDAY_LONG[(dayOfWeek(active) + 6) % 7]}</span></h2>
+              {activeHoliday && <span className="small tone-warn">{activeHoliday.name}{activeHoliday.optional ? ' (optional)' : ''}</span>}
+              {!activeHoliday && isWeekend(active) && <span className="small muted">Weekend</span>}
+            </div>
+            <button className="btn small" onClick={() => onBook({ person: people[0] ?? '', start: active, end: active })}><PlusIcon size={14} />Add</button>
+          </header>
+          {dayItems.length === 0
+            ? <p className="muted small cal-empty">Everyone is in.</p>
+            : <ul className="cal-list">
+                {dayItems.map(({ person, entry }) => (
+                  <li key={person + entry.id}>
+                    <button className="cal-item" onClick={() => onBook({ person, start: entry.start, end: entry.end, entry })}>
+                      <Avatar name={person} size={26} />
+                      <span className="grow stack-xs">
+                        <span className="strong">{person}</span>
+                        <span className="small muted">{TYPE_SHORT[entry.type]}{entry.half ? `, ${halfLabel(entry.half)}` : ''}{entry.start !== entry.end ? ` · ${fmtDay(entry.start)} to ${fmtDay(entry.end)}` : ''}{entry.note ? ` · ${entry.note}` : ''}</span>
+                      </span>
+                      <i className={'type-dot ' + entry.type} />
+                    </button>
+                  </li>
+                ))}
+              </ul>}
+        </section>
+
+        <section className="panel cal-panel">
+          <header className="cal-panel-head"><h2>{MONTHS[month - 1]} overview</h2><span className="muted small">{agenda.length} {agenda.length === 1 ? 'entry' : 'entries'}</span></header>
+          {agenda.length === 0
+            ? <p className="muted small cal-empty">Nothing booked this month.</p>
+            : <ul className="cal-list">
+                {agenda.map(({ person, entry }) => (
+                  <li key={person + entry.id}>
+                    <button className="cal-item" onClick={() => { setSelected(entry.start < monthStart ? monthStart : entry.start); }}>
+                      <i className={'type-dot ' + entry.type} />
+                      <span className="grow stack-xs">
+                        <span><span className="strong">{firstName(person)}</span> <span className="muted">· {TYPE_SHORT[entry.type]}</span></span>
+                        <span className="small muted">{entry.start === entry.end ? fmtDay(entry.start) : `${fmtDay(entry.start)} to ${fmtDay(entry.end)}`}{entry.half ? ` (${halfLabel(entry.half)})` : ''}</span>
+                      </span>
+                      <span className="small muted">{workingDays(entry)}d</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>}
+        </section>
+      </aside>
+    </div>
+  );
 }
 
 function MonthMap({ year, month, people, recordOf, today, onBook }: {
