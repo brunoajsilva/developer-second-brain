@@ -57,7 +57,7 @@ export function PdfPreview({ bytes, onFacts }: { bytes: Uint8Array; onFacts: (f:
     (async () => {
       const pdfjs = await loadPdfJs();
       // pdf.js takes ownership of the buffer it gets, so give it a copy
-      const doc = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+      const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
       if (cancelled) return;
       setPages(doc.numPages);
       onFacts({ detail: `${doc.numPages} page${doc.numPages === 1 ? '' : 's'}` });
@@ -73,7 +73,7 @@ export function PdfPreview({ bytes, onFacts }: { bytes: Uint8Array; onFacts: (f:
         canvas.style.width = `${base.width * scale}px`;
         canvas.className = 'pdf-page';
         el.append(canvas);
-        await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
+        await page.render({ canvas, canvasContext: canvas.getContext('2d')!, viewport }).promise;
       }
     })().catch((e: unknown) => !cancelled && onFacts({ error: `The PDF could not be opened: ${e instanceof Error ? e.message : String(e)}` }));
     return () => { cancelled = true; };
