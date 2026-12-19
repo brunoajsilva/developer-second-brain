@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../../../components/PageHeader';
+import { Segmented } from '../../../components/Choice';
 import { useToast } from '../../../components/Toast';
-import { CheckIcon, CloseIcon, CopyIcon, PasteIcon, WarningIcon } from '../../../components/Icons';
+import { Alert } from '../../../components/Alert';
+import { CheckIcon, CloseIcon, CopyIcon, PasteIcon } from '../../../components/Icons';
 import { formatBytes } from '../base64/base64';
 import { CodeBlock } from '../CodeBlock';
 import { JsonSyntaxError, jsonStats, parseJson, printJson, type JsonStats } from './json-format';
@@ -37,27 +40,17 @@ export function JsonTools() {
   const error = result && 'error' in result ? result.error : null;
 
   return (
-    <div className="page-scroll">
-      <div className="tool-page">
-        <header className="tool-head">
-          <div className="stack-xs grow">
-            <h1>JSON tools</h1>
-            <p className="muted">Beautify or minify JSON. Numbers are kept exactly as written, so 64-bit ids are never rounded. Errors point to the line and column.</p>
-          </div>
-          <div className="segmented" role="tablist" aria-label="Mode">
-            <button role="tab" aria-selected={mode === 'format'} className={mode === 'format' ? 'on' : ''} onClick={() => setMode('format')}>Beautify</button>
-            <button role="tab" aria-selected={mode === 'minify'} className={mode === 'minify' ? 'on' : ''} onClick={() => setMode('minify')}>Minify</button>
-          </div>
-        </header>
+    <div className="tool-page">
+        <PageHeader title="JSON tools" text="Beautify or minify JSON. Numbers are kept exactly as written, so 64-bit ids are never rounded. Errors point to the line and column." actions={<Segmented label="Mode" value={mode} onChange={setMode} options={[{ value: 'format', label: 'Beautify' }, { value: 'minify', label: 'Minify' }]} />} />
 
         <div className="tool-grid even">
           <section className="tool-input">
             <div className="tool-bar">
               <h2>Input</h2>
               <span className="grow" />
-              {!input && <button className="btn ghost small" onClick={() => setInput(SAMPLE)}>Try a sample</button>}
-              <button className="btn ghost small" onClick={() => void navigator.clipboard.readText().then(setInput)}><PasteIcon size={14} />Paste</button>
-              {input && <button className="btn ghost small" onClick={() => setInput('')}><CloseIcon size={14} />Clear</button>}
+              {!input && <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => setInput(SAMPLE)}>Try a sample</button>}
+              <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => void navigator.clipboard.readText().then(setInput)}><PasteIcon size={14} />Paste</button>
+              {input && <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => setInput('')}><CloseIcon size={14} />Clear</button>}
             </div>
             <textarea className="code-area" spellCheck={false} autoFocus value={input} onChange={(e) => setInput(e.target.value)} placeholder='{"paste": "your JSON here"}'
               onKeyDown={(e) => {
@@ -70,7 +63,7 @@ export function JsonTools() {
                 requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = at + 2; });
               }} />
             <div className="tool-options">
-              <label className="check" title="Accept // and /* */ comments and trailing commas, as in tsconfig.json"><input type="checkbox" checked={lenient} onChange={(e) => setLenient(e.target.checked)} />Allow comments and trailing commas</label>
+              <label className="sp-check" title="Accept // and /* */ comments and trailing commas, as in tsconfig.json"><input type="checkbox" checked={lenient} onChange={(e) => setLenient(e.target.checked)} />Allow comments and trailing commas</label>
             </div>
             {error && <ErrorDetail text={debounced} error={error} />}
           </section>
@@ -78,19 +71,21 @@ export function JsonTools() {
           <section className="tool-result">
             <div className="tool-bar">
               <h2>Output</h2>
-              {ok && <span className="ok-pill"><CheckIcon size={13} />Valid JSON</span>}
+              {ok && <span className="sp-status sp-status--positive"><CheckIcon size={14} />Valid JSON</span>}
               <span className="grow" />
+              <button className="sp-btn sp-btn--ghost sp-btn--sm" disabled={!ok} onClick={() => ok && setInput(ok.output)}>Use as input</button>
+              <button className="sp-btn sp-btn--primary sp-btn--sm" disabled={!ok} onClick={() => ok && void navigator.clipboard.writeText(ok.output).then(() => toast(mode === 'minify' ? 'Minified JSON copied' : 'Formatted JSON copied'))}><CopyIcon size={14} />Copy</button>
+            </div>
+            <div className="tool-options">
               {mode === 'format' && (
                 <label className="inline-select">
-                  <span className="muted">Indent</span>
+                  <span className="sp-muted">Indent</span>
                   <select value={String(indent)} onChange={(e) => setIndent(e.target.value === 'tab' ? 'tab' : (Number(e.target.value) as 2 | 4))}>
                     <option value="2">2 spaces</option><option value="4">4 spaces</option><option value="tab">Tab</option>
                   </select>
                 </label>
               )}
-              <label className="check small-check"><input type="checkbox" checked={sortKeys} onChange={(e) => setSortKeys(e.target.checked)} />Sort keys</label>
-              <button className="btn ghost small" disabled={!ok} onClick={() => ok && setInput(ok.output)}>Use as input</button>
-              <button className="btn primary small" disabled={!ok} onClick={() => ok && void navigator.clipboard.writeText(ok.output).then(() => toast(mode === 'minify' ? 'Minified JSON copied' : 'Formatted JSON copied'))}><CopyIcon size={14} />Copy</button>
+              <label className="sp-check"><input type="checkbox" checked={sortKeys} onChange={(e) => setSortKeys(e.target.checked)} />Sort keys</label>
             </div>
             {ok
               ? <>
@@ -98,13 +93,12 @@ export function JsonTools() {
                   <p className="tool-status">
                     {formatBytes(new Blob([ok.output]).size)} ({mode === 'minify' ? 'minified' : 'formatted'}, from {formatBytes(new Blob([debounced]).size)}) · {ok.stats.keys} keys · {ok.stats.values} values · depth {ok.stats.depth}
                   </p>
-                  {ok.duplicates.length > 0 && <p className="banner warn inset"><WarningIcon size={15} />Duplicate keys: {ok.duplicates.map((k) => `“${k}”`).join(', ')}. Most parsers keep only the last one.</p>}
-                  {ok.stats.unsafeNumbers.length > 0 && <p className="banner warn inset"><WarningIcon size={15} />{ok.stats.unsafeNumbers.length === 1 ? 'One number is' : `${ok.stats.unsafeNumbers.length} numbers are`} too large for JavaScript ({ok.stats.unsafeNumbers.slice(0, 3).join(', ')}). They are kept exact here, but JSON.parse would round them.</p>}
+                  {ok.duplicates.length > 0 && <Alert tone="warning" inset>Duplicate keys: {ok.duplicates.map((k) => `“${k}”`).join(', ')}. Most parsers keep only the last one.</Alert>}
+                  {ok.stats.unsafeNumbers.length > 0 && <Alert tone="warning" inset>{ok.stats.unsafeNumbers.length === 1 ? 'One number is' : `${ok.stats.unsafeNumbers.length} numbers are`} too large for JavaScript ({ok.stats.unsafeNumbers.slice(0, 3).join(', ')}). They are kept exact here, but JSON.parse would round them.</Alert>}
                 </>
               : <div className="output-empty">{error ? 'Fix the error to see the result.' : 'The result shows up here as you type.'}</div>}
           </section>
         </div>
-      </div>
     </div>
   );
 }

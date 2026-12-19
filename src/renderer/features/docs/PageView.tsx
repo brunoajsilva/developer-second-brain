@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Segmented } from '../../components/Choice';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, errorMessage, isConflict } from '../../lib/api';
 import { useDebounced, useLoader, useWindowKey } from '../../lib/hooks';
-import { extractHeadings } from '../../lib/markdown';
 import { timeAgo } from '../../lib/format';
 import { shortcut } from '../../lib/platform';
 import { ConfirmDialog, DialogActions, Modal } from '../../components/Modal';
+import { Alert } from '../../components/Alert';
 import { Menu, anchorFrom, type MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { MarkdownEditor } from '../../components/markdown/MarkdownEditor';
 import { MarkdownView, toggleTaskOnLine } from '../../components/markdown/MarkdownView';
-import { spring } from '../../components/motion';
 import { EditIcon, FolderOpenIcon, InProgressIcon, LinkIcon, MoreIcon, PageIcon, ParentPageIcon, PlusIcon, ReadIcon, TrashIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import { MAX_PAGE_DEPTH, baseName, joinPath, pageLevel, parentOf, parentOptions, toFileName, withoutMd } from './doc-paths';
 import type { ConflictData, DocFile, FileVersion } from '../../../shared/types';
 
-/** One page: read mode with outline and backlinks, or the Markdown editor. Saves on its own while editing. */
+/** One page: read mode with backlinks, or the Markdown editor. Saves on its own while editing. */
 export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: string; onNewSubPage: (key: string) => void; onDeleted: () => void; onMoved: (path: string) => void }) {
   const { vault, data, tick, openLink, openCard, openDoc, reload } = useWorkspace();
   const toast = useToast();
@@ -31,12 +31,10 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
   const [move, setMove] = useState<{ parent: string; name: string } | null>(null);
   const [menu, setMenu] = useState<ReturnType<typeof anchorFrom> | null>(null);
   const [error, setError] = useState('');
-  const [activeHeading, setActiveHeading] = useState(0);
   const hash = useRef('');
   const dirty = useRef(false);
   const textRef = useRef('');
   textRef.current = text;
-  const article = useRef<HTMLDivElement>(null);
 
   const load = () => api.readDoc(vault.id, path).then((d) => { setDoc(d); setText(d.text); hash.current = d.hash; dirty.current = false; setStatus(''); }).catch((e) => setError(errorMessage(e)));
   useEffect(() => { void load(); }, [vault.id, path]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,55 +65,41 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && !document.querySelector('[role="dialog"]')) { e.preventDefault(); toggleMode(); }
   });
 
-  const headings = useMemo(() => extractHeadings(text), [text]);
   const title = docs.find((d) => d.path === path)?.title || baseName(withoutMd(path));
   const backlinks = useLoader(() => api.backlinks(vault.id, { kind: 'doc', title, ref: path }), [vault.id, path, tick, title]);
   const subPages = docs.filter((d) => parentOf(d.path) === withoutMd(path));
   const parentPage = docs.find((d) => withoutMd(d.path) === parentOf(withoutMd(path)));
   const dir = parentOf(path);
 
-  // outline follows the reading position
-  useEffect(() => {
-    const root = article.current;
-    if (!root || mode !== 'read') return;
-    const observer = new IntersectionObserver((entries) => {
-      const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (top) setActiveHeading(Number((top.target as HTMLElement).dataset.h));
-    }, { root, rootMargin: '0px 0px -70% 0px' });
-    root.querySelectorAll('[data-h]').forEach((h) => observer.observe(h));
-    return () => observer.disconnect();
-  }, [text, mode, doc]);
-
   if (!doc) return <div className="page-loading">{error}</div>;
 
-  const jumpTo = (i: number) => article.current?.querySelector(`[data-h="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const copyLink = () => void navigator.clipboard.writeText(`[[${title}]]`).then(() => toast('Link copied. Paste it in any page or card.'));
   const menuEntries: MenuEntry[] = [
-    { label: 'Move or rename…', icon: <EditIcon size={15} />, onSelect: () => { setError(''); setMove({ parent: parentOf(path), name: baseName(withoutMd(path)) }); } },
-    { label: 'Copy link', icon: <LinkIcon size={15} />, hint: '[[…]]', onSelect: copyLink },
-    { label: 'Show file in folder', icon: <FolderOpenIcon size={15} />, onSelect: () => void api.revealInFolder(vault.id, 'Docs/' + path) },
+    { label: 'Move or rename…', icon: <EditIcon size={16} />, onSelect: () => { setError(''); setMove({ parent: parentOf(path), name: baseName(withoutMd(path)) }); } },
+    { label: 'Copy link', icon: <LinkIcon size={16} />, hint: '[[…]]', onSelect: copyLink },
+    { label: 'Show file in folder', icon: <FolderOpenIcon size={16} />, onSelect: () => void api.revealInFolder(vault.id, 'Docs/' + path) },
     { separator: true },
-    { label: 'Delete page…', icon: <TrashIcon size={15} />, danger: true, onSelect: () => setConfirmDelete(true) }
+    { label: 'Delete page…', icon: <TrashIcon size={16} />, danger: true, onSelect: () => setConfirmDelete(true) }
   ];
 
   return (
     <div className="page-layout">
-      <article className="page-article" ref={article}>
+      <article className="page-article">
         <div className="page-toolbar">
-          <div className="segmented small" role="tablist" aria-label="Mode">
-            <button role="tab" aria-selected={mode === 'read'} className={mode === 'read' ? 'on' : ''} onClick={() => mode === 'edit' && toggleMode()}><ReadIcon size={14} />Read</button>
-            <button role="tab" aria-selected={mode === 'edit'} className={mode === 'edit' ? 'on' : ''} onClick={() => mode === 'read' && toggleMode()} title={shortcut('mod+E')}><EditIcon size={14} />Edit</button>
-          </div>
-          {pageLevel(withoutMd(path), docs) < MAX_PAGE_DEPTH && <button className="btn ghost small" onClick={() => onNewSubPage(withoutMd(path))}><PlusIcon size={14} />Sub-page</button>}
+          <Segmented label="Mode" value={mode} onChange={toggleMode} options={[
+            { value: 'read', label: 'Read', icon: <ReadIcon size={14} />, title: shortcut('mod+E') },
+            { value: 'edit', label: 'Edit', icon: <EditIcon size={14} />, title: shortcut('mod+E') }
+          ]} />
+          {pageLevel(withoutMd(path), docs) < MAX_PAGE_DEPTH && <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => onNewSubPage(withoutMd(path))}><PlusIcon size={14} />Sub-page</button>}
           <span className="grow" />
           <AnimatePresence mode="wait">
             <motion.span key={status || 'edited'} className={'save-state' + (status === 'Conflict' ? ' bad' : '')} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               {status || `Edited ${timeAgo(doc.modified)}`}
             </motion.span>
           </AnimatePresence>
-          <button className="icon-btn" aria-label="More page actions" title="More" onClick={(e) => setMenu(anchorFrom(e.currentTarget, 'end'))}><MoreIcon size={16} /></button>
+          <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label="More page actions" title="More" onClick={(e) => setMenu(anchorFrom(e.currentTarget, 'end'))}><MoreIcon size={16} /></button>
         </div>
-        {error && <p className="banner error" onClick={() => setError('')}>{error}</p>}
+        {error && <Alert tone="critical" onDismiss={() => setError('')}>{error}</Alert>}
 
         <div className="page-content">
           {parentPage && (
@@ -144,9 +128,9 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
               <h3>Sub-pages</h3>
               <div className="subpage-grid">
                 {subPages.map((d) => (
-                  <button key={d.path} className="subpage" onClick={() => openDoc(d.path)}>
+                  <button key={d.path} className="sp-card sp-card--soft sp-card--compact subpage" onClick={() => openDoc(d.path)}>
                     <PageIcon size={16} className="faint" />
-                    <span className="grow"><b>{d.title}</b><span className="muted small">Edited {timeAgo(d.modified)}</span></span>
+                    <span className="grow"><b>{d.title}</b><span className="sp-muted small">Edited {timeAgo(d.modified)}</span></span>
                   </button>
                 ))}
               </div>
@@ -156,12 +140,12 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
           <section className="backlinks">
             <h3><LinkIcon size={14} />Linked from</h3>
             {(backlinks.data ?? []).length === 0
-              ? <p className="muted small">Nothing links here yet. Use <code>[[{title}]]</code> in another page or card.</p>
+              ? <p className="sp-muted small">Nothing links here yet. Use <code>[[{title}]]</code> in another page or card.</p>
               : (
                 <div className="row wrap">
                   {(backlinks.data ?? []).map((b) => (
                     <button key={b.ref} className="ref-chip" onClick={() => { if (b.kind === 'doc') openDoc(b.ref); else { const [board, id] = b.ref.split('/'); openCard(board, id); } }}>
-                      {b.kind === 'card' ? <InProgressIcon size={14} className="tone-accent" /> : <PageIcon size={14} />}{b.title}
+                      {b.kind === 'card' ? <InProgressIcon size={14} className="tone-info" /> : <PageIcon size={14} />}{b.title}
                     </button>
                   ))}
                 </div>
@@ -170,37 +154,22 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
         </div>
       </article>
 
-      <aside className="outline" aria-label="On this page">
-        <h3>On this page</h3>
-        {headings.length === 0 && <p className="muted small">No headings yet.</p>}
-        <ul>
-          {headings.map((h, i) => (
-            <li key={i} style={{ paddingLeft: (h.level - 1) * 12 }}>
-              <button className={i === activeHeading && mode === 'read' ? 'on' : ''} onClick={() => mode === 'read' && jumpTo(i)}>
-                {i === activeHeading && mode === 'read' && <motion.span layoutId="outline-mark" className="outline-mark" transition={spring} />}
-                {h.text}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
-
       <AnimatePresence>{menu && <Menu anchor={menu} entries={menuEntries} onClose={() => setMenu(null)} />}</AnimatePresence>
       <AnimatePresence>
         {move && (
           <Modal key="move" title="Move or rename page" description="Sub-pages move with it. The file name is the page title, so [[links]] that use the old name need updating." onClose={() => setMove(null)}>
-            <label className="field"><span>Name</span><input className="input" autoFocus value={move.name} onChange={(e) => setMove({ ...move, name: e.target.value })} /></label>
-            <label className="field">
-              <span>Inside</span>
-              <select className="input" value={move.parent} onChange={(e) => setMove({ ...move, parent: e.target.value })}>
+            <label className="sp-field"><span className="sp-field__label">Name</span><input className="sp-input" autoFocus value={move.name} onChange={(e) => setMove({ ...move, name: e.target.value })} /></label>
+            <label className="sp-field">
+              <span className="sp-field__label">Inside</span>
+              <select className="sp-input" value={move.parent} onChange={(e) => setMove({ ...move, parent: e.target.value })}>
                 <option value="">Top level (no collection)</option>
                 {parentOptions(docs, folders, withoutMd(path)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </label>
-            {error && <p className="error-text">{error}</p>}
+            {error && <p className="sp-field__error">{error}</p>}
             <DialogActions>
-              <button className="btn" onClick={() => setMove(null)}>Cancel</button>
-              <button className="btn primary" disabled={!toFileName(move.name)} onClick={() => {
+              <button className="sp-btn sp-btn--secondary" onClick={() => setMove(null)}>Cancel</button>
+              <button className="sp-btn sp-btn--primary" disabled={!toFileName(move.name)} onClick={() => {
                 const from = withoutMd(path);
                 const to = joinPath(move.parent, toFileName(move.name));
                 if (to === from) { setMove(null); return; }
@@ -228,12 +197,12 @@ export function PageView({ path, onNewSubPage, onDeleted, onMoved }: { path: str
         {conflict && (
           <Modal key="conflict" title="Someone else changed this page" description="The file changed on another computer while you were editing." size="sm" placement="center" onClose={() => setConflict(null)}>
             <DialogActions>
-              <button className="btn" onClick={() => { dirty.current = false; setConflict(null); setText(conflict.text); hash.current = conflict.hash; setStatus(''); }}>Keep theirs</button>
-              <button className="btn" onClick={() => {
+              <button className="sp-btn sp-btn--secondary" onClick={() => { dirty.current = false; setConflict(null); setText(conflict.text); hash.current = conflict.hash; setStatus(''); }}>Keep theirs</button>
+              <button className="sp-btn sp-btn--secondary" onClick={() => {
                 const merged = `<<<<<<< mine\n${textRef.current}\n=======\n${conflict.text}\n>>>>>>> theirs\n`;
                 setText(merged); textRef.current = merged; dirty.current = true; void save(conflict.hash); setMode('edit');
               }}>Merge with markers</button>
-              <button className="btn primary" onClick={() => void save(conflict.hash)}>Keep mine</button>
+              <button className="sp-btn sp-btn--primary" onClick={() => void save(conflict.hash)}>Keep mine</button>
             </DialogActions>
           </Modal>
         )}

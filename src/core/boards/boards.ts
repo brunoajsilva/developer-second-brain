@@ -6,10 +6,17 @@ import { asDate, asList, asText, parseFrontmatter, stringifyFrontmatter } from '
 import { ID_PATTERN, ValidationError, resolveInside, shortId, slugify } from '../fs/paths';
 import { BOARDS_DIR, BOARD_FILE } from '../vault/layout';
 import { keyBetween } from './fractional-index';
-import type { Board, Card, CardInput, Column, Priority } from '../../shared/types';
+import type { Board, Card, CardInput, Column, ColumnTone, Priority } from '../../shared/types';
 
 const PRIORITIES: Priority[] = ['', 'low', 'medium', 'high'];
+const TONES: readonly string[] = ['sky', 'sage', 'sand', 'clay', 'plum', 'teal', 'lilac', 'rose', 'lime', 'stone'] satisfies ColumnTone[];
 const MAX_COLUMNS = 12;
+
+/** Optional column fields, left out of the file when they are not set (or not valid). */
+const columnExtras = (c: { done?: unknown; tone?: unknown }): Pick<Column, 'done' | 'tone'> => ({
+  ...(c.done === true ? { done: true } : {}),
+  ...(TONES.includes(c.tone as string) ? { tone: c.tone as ColumnTone } : {})
+});
 
 const boardsDir = (vault: string) => path.join(vault, BOARDS_DIR);
 const now = () => new Date().toISOString().slice(0, 19);
@@ -33,7 +40,7 @@ function normalizeColumns(columns: Column[]): Column[] {
     const base = id;
     for (let k = 2; used.has(id); k++) id = `${base}-${k}`;
     used.add(id);
-    out.push({ id, name, ...(c.done ? { done: true } : {}) });
+    out.push({ id, name, ...columnExtras(c) });
   }
   if (out.length < 1) throw new ValidationError('A board needs at least one column.');
   if (out.length > MAX_COLUMNS) throw new ValidationError(`A board can have at most ${MAX_COLUMNS} columns.`);
@@ -50,10 +57,9 @@ async function readBoardFolder(dir: string, id: string): Promise<Board | null> {
     columns = data.columns
       .map((raw) => {
         const o = (raw ?? {}) as Record<string, unknown>;
-        return { id: asText(o.id), name: asText(o.name), done: o.done === true };
+        return { id: asText(o.id), name: asText(o.name), ...columnExtras(o) };
       })
-      .filter((c) => ID_PATTERN.test(c.id) && c.name)
-      .map((c) => ({ id: c.id, name: c.name, ...(c.done ? { done: true } : {}) }));
+      .filter((c) => ID_PATTERN.test(c.id) && c.name);
   }
   if (columns.length === 0) columns = defaultColumns();
   return { id, name: asText(data.name).trim() || id, description: body.trim(), columns };

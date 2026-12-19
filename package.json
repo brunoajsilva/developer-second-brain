@@ -111,6 +111,7 @@
     "dompurify": "^3.2.0",
     "electron": "^45.4.1",
     "electron-builder": "^26.0.0",
+    "entities": "^8.1.0",
     "esbuild": "^0.28.2",
     "gray-matter": "^4.0.3",
     "lucide-react": "^1.79.0",
@@ -137,7 +138,6 @@
     "rimraf": "^6.1.4"
   },
   "dependencies": {
-    "@fontsource-variable/outfit": "^5.3.1",
     "electron-updater": "^6.8.11",
     "highlight.js": "^11.12.0",
     "markdown-it-abbr": "^2.0.0",

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronRightIcon, MoreIcon, PageIcon, PlusIcon } from '../../components/Icons';
 import { spring } from '../../components/motion';
@@ -82,7 +83,7 @@ export function PageTree({ node, depth, activePath, collapsed, actions }: { node
         const drop = actions.dropTarget?.key === child.key ? actions.dropTarget.place : null;
         return (
           <li key={child.key} role="treeitem" aria-expanded={hasChildren ? !isCollapsed : undefined} aria-selected={active}>
-            <div className={'tree-row' + (active ? ' active' : '') + (drop === 'inside' ? ' drop-over' : drop ? ' drop-' + drop : '')} style={{ paddingLeft: 6 + depth * 14 }}
+            <div className={'tree-row' + (active ? ' active' : '') + (drop === 'inside' ? ' drop-over' : drop ? ' drop-' + drop : '')} style={{ '--depth': depth } as CSSProperties}
               draggable
               onDragStart={(e) => { e.dataTransfer.setData('text/x-page', child.key); e.dataTransfer.effectAllowed = 'move'; actions.dragStart(child.key); }}
               onDragEnd={actions.dragEnd}
@@ -102,11 +103,11 @@ export function PageTree({ node, depth, activePath, collapsed, actions }: { node
                 <motion.span animate={{ rotate: isCollapsed ? 0 : 90 }} transition={spring} style={{ display: 'inline-flex' }}><ChevronRightIcon size={14} /></motion.span>
               </button>
               <button className="tree-label" title={child.name} onClick={() => (child.doc ? actions.open(child.doc.path) : actions.toggle(child.key))}>
-                <PageIcon size={15} className="faint" /><span>{child.name}</span>
+                <PageIcon size={16} className="faint" /><span>{child.name}</span>
               </button>
               <span className="tree-actions">
-                {nest && <button className="icon-btn tiny" title="New sub-page" aria-label={`New sub-page in ${child.name}`} onClick={() => actions.newSubPage(child.key)}><PlusIcon size={14} /></button>}
-                <button className="icon-btn tiny" title="More actions" aria-label={`Actions for ${child.name}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); actions.menu(r.left, r.bottom + 4, child.key); }}><MoreIcon size={14} /></button>
+                {nest && <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" title="New sub-page" aria-label={`New sub-page in ${child.name}`} onClick={() => actions.newSubPage(child.key)}><PlusIcon size={14} /></button>}
+                <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" title="More actions" aria-label={`Actions for ${child.name}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); actions.menu(r.left, r.bottom + 4, child.key); }}><MoreIcon size={14} /></button>
               </span>
             </div>
             <AnimatePresence initial={false}>

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { toneOf } from '../../lib/tone';
 import { AnimatePresence, motion } from 'motion/react';
 import { CloseIcon } from '../../components/Icons';
 import { spring } from '../../components/motion';
@@ -17,7 +18,7 @@ export function TagInput({ value, onChange, suggestions }: { value: string[]; on
     <div className="tag-input" onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
       <AnimatePresence initial={false}>
         {value.map((tag) => (
-          <motion.span key={tag} className="chip" layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring}>
+          <motion.span key={tag} className={'sp-tag chip sp-tag--' + toneOf(tag)} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring}>
             {tag}
             <button aria-label={`Remove tag ${tag}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((v) => v !== tag)); }}><CloseIcon size={12} /></button>
           </motion.span>

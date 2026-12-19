@@ -19,8 +19,8 @@ export interface VaultInfo extends VaultRecord {
   reason?: string;
 }
 
-/** The look of the app: 'stone' (warm, floating panels) or 'classic' (the original white and blue). */
-export type Theme = 'stone' | 'classic';
+/** Light or dark, or whatever the operating system uses. */
+export type Theme = 'system' | 'light' | 'dark';
 
 export interface Settings {
   userName: string;
@@ -28,15 +28,22 @@ export interface Settings {
   activeVaultId: string;
   vaults: VaultRecord[];
   /** Vault that holds this person's private 1:1 notes ('' = not chosen yet). */
-  oneOnOneVaultId: string;
   theme: Theme;
 }
+
+/** The five subject tones of the design system. */
+export type Tone = 'sky' | 'sage' | 'sand' | 'clay' | 'plum';
+
+/** Colours a board column can have: the subject tones plus five that only columns use. */
+export type ColumnTone = Tone | 'teal' | 'lilac' | 'rose' | 'lime' | 'stone';
 
 export interface Column {
   id: string;
   name: string;
   /** Cards in this column count as finished. */
   done?: boolean;
+  /** Background colour on the board; neutral when missing. */
+  tone?: ColumnTone;
 }
 
 export interface Board {

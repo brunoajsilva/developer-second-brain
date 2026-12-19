@@ -9,12 +9,12 @@ import { autocompletion, type CompletionContext } from '@codemirror/autocomplete
 import type { DocSummary } from '../../../shared/types';
 
 const highlight = HighlightStyle.define([
-  { tag: t.heading, fontWeight: '650', color: 'var(--ink)' },
-  { tag: t.strong, fontWeight: '700' },
+  { tag: t.heading, fontWeight: '500', color: 'var(--ink)' },
+  { tag: t.strong, fontWeight: '600' },
   { tag: t.emphasis, fontStyle: 'italic' },
-  { tag: [t.link, t.url], color: 'var(--accent)' },
-  { tag: t.monospace, color: 'var(--code-ink)' },
-  { tag: [t.processingInstruction, t.contentSeparator, t.meta], color: 'var(--ink-3)' },
+  { tag: [t.link, t.url], color: 'var(--clay-700)' },
+  { tag: t.monospace, color: 'var(--clay-strong)' },
+  { tag: [t.processingInstruction, t.contentSeparator, t.meta], color: 'var(--ink-2)' },
   { tag: t.quote, color: 'var(--ink-2)' }
 ]);
 

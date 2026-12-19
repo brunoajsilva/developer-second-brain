@@ -35,17 +35,17 @@ export function Modal({ title, description, onClose, children, size = 'md', clas
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return createPortal(
-    <motion.div className={'scrim' + (placement === 'center' ? ' center' : '')} variants={fade} initial="hidden" animate="shown" exit="hidden" transition={ease}
+    <motion.div className={'sp-scrim scrim' + (placement === 'center' ? ' center' : '')} variants={fade} initial="hidden" animate="shown" exit="hidden" transition={ease}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div ref={panel} className={`dialog dialog-${size}${className ? ' ' + className : ''}`} role="dialog" aria-modal="true" aria-label={title}
         variants={dialog} initial="hidden" animate="shown" exit="hidden" transition={spring}>
         {title && (
           <header className="dialog-head">
             <div className="stack-xs">
-              <h2>{title}</h2>
-              {description && <p className="muted">{description}</p>}
+              <h2 className="sp-card__title">{title}</h2>
+              {description && <p className="sp-muted">{description}</p>}
             </div>
-            <button className="icon-btn" aria-label="Close" onClick={onClose}><CloseIcon size={16} /></button>
+            <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label="Close" onClick={onClose}><CloseIcon size={16} /></button>
           </header>
         )}
         {children}
@@ -70,8 +70,8 @@ export function ConfirmDialog({ title, message, confirmLabel, danger, onConfirm,
   return (
     <Modal title={title} description={message} size="sm" onClose={onClose} placement="center">
       <DialogActions>
-        <button className="btn" onClick={onClose}>Cancel</button>
-        <button className={'btn ' + (danger ? 'danger' : 'primary')} autoFocus onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</button>
+        <button className="sp-btn sp-btn--secondary" onClick={onClose}>Cancel</button>
+        <button className={'sp-btn ' + (danger ? 'sp-btn--danger' : 'sp-btn--primary')} autoFocus onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</button>
       </DialogActions>
     </Modal>
   );

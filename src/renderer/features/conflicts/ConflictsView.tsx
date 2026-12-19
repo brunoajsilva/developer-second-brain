@@ -4,6 +4,9 @@ import { api, errorMessage } from '../../lib/api';
 import { useLoader } from '../../lib/hooks';
 import { timeAgo } from '../../lib/format';
 import { DialogActions, Modal } from '../../components/Modal';
+import { EmptyState } from '../../components/EmptyState';
+import { PageHeader } from '../../components/PageHeader';
+import { Alert } from '../../components/Alert';
 import { ConflictIcon, DoneIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import type { ConflictCopy } from '../../../shared/types';
@@ -38,21 +41,17 @@ export function ConflictsView() {
   return (
     <div className="page-scroll">
       <div className="page-narrow stack-lg">
-        <header className="view-head">
-          <h1>Sync conflicts</h1>
-          <p className="muted">When two people change the same file at the same time, the sync drive keeps both. Pick the version to keep; the other goes to the vault's .trash folder.</p>
-        </header>
-        {error && <p className="banner error">{error}</p>}
+        <PageHeader title="Sync conflicts" text="When two people change the same file at the same time, the sync drive keeps both. Pick the version to keep; the other goes to the vault's .trash folder." />
+        {error && <Alert tone="critical">{error}</Alert>}
         {list.length === 0
-          ? <div className="empty-state"><DoneIcon size={28} /><p>No conflicts. Everything is in sync.</p></div>
+          ? <EmptyState icon={<DoneIcon size={24} />} title="No conflicts" text="Everything is in sync." />
           : (
-            <ul className="list-panel">
+            <ul className="sp-card sp-card--flush list-panel">
               {list.map((c) => (
                 <li key={c.copy}>
                   <button className="list-row" onClick={() => void show(c)}>
-                    <ConflictIcon size={16} className="tone-warn" />
-                    <span className="grow mono small">{c.original}</span>
-                    <span className="pill warn">copy from {timeAgo(c.copyModified)}</span>
+                    <span className="grow sp-mono small">{c.original}</span>
+                    <span className="sp-status sp-status--warning"><ConflictIcon size={14} />Copy from {timeAgo(c.copyModified)}</span>
                   </button>
                 </li>
               ))}
@@ -67,8 +66,8 @@ export function ConflictsView() {
               <section><h3>Conflict copy · {timeAgo(open.copyModified)}</h3><pre className="diff-pane">{open.copyText}</pre></section>
             </div>
             <DialogActions>
-              <button className="btn" onClick={() => void resolve('original')}>Keep current file</button>
-              <button className="btn primary" onClick={() => void resolve('copy')}>Keep the copy</button>
+              <button className="sp-btn sp-btn--secondary" onClick={() => void resolve('original')}>Keep current file</button>
+              <button className="sp-btn sp-btn--primary" onClick={() => void resolve('copy')}>Keep the copy</button>
             </DialogActions>
           </Modal>
         )}

@@ -16,7 +16,8 @@ const same = (a: View, b: View) => JSON.stringify(a) === JSON.stringify(b);
 /** Identity of the screen: changing it plays the view transition (opening a card or a page inside it does not). */
 export function screenKey(v: View): string {
   if (v.kind === 'board') return 'board:' + v.boardId;
-  if (v.kind === 'docs') return 'docs:' + v.collection;
+  // one screen for all collections: only the page and the tree in the side panel change
+  if (v.kind === 'docs') return 'docs';
   if (v.kind === 'tool') return 'tool:' + v.toolId;
   return v.kind;
 }

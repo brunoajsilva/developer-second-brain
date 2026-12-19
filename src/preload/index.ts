@@ -13,6 +13,7 @@ const bridge: Bridge = {
   invoke: (method, args) => ipcRenderer.invoke(IpcChannel.invoke, method, args) as Promise<IpcResult>,
   onVaultChanged: (listener) => subscribe<VaultChange>(IpcChannel.vaultChanged, listener),
   onQuickCapture: (listener) => subscribe<void>(IpcChannel.quickCapture, () => listener()),
+  onTogglePanel: (listener) => subscribe<void>(IpcChannel.togglePanel, () => listener()),
   onUpdateStatus: (listener) => subscribe<UpdateStatus>(IpcChannel.updateStatus, listener)
 };
 

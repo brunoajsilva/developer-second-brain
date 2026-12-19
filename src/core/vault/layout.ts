@@ -13,7 +13,7 @@ export const DOC_ORDER_FILE = '_order.md';
 export const PASSWORDS_DIR = 'Passwords';
 /** One Markdown file per person with their absences and yearly vacation allowance. */
 export const TIME_OFF_DIR = 'Time off';
-/** 1:1 notes: one folder per person, one file per meeting. Usually kept in a personal vault. */
+/** 1:1 notes: one folder per person, one file per meeting. */
 export const ONE_ON_ONES_DIR = 'One-on-ones';
 
 /** Names used by vaults created before v0.2 (Portuguese). Only read by the migration. */

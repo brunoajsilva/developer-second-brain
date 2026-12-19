@@ -1,9 +1,9 @@
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "Dec 4" for an ISO day. */
+/** "4 Dec" for an ISO day. */
 export function formatDay(iso: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
-  return `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8))}`;
+  return `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 }
 
 export function todayIso(): string {

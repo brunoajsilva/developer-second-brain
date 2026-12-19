@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../../../components/PageHeader';
+import { EmptyState } from '../../../components/EmptyState';
+import { Segmented } from '../../../components/Choice';
 import { AnimatePresence, motion } from 'motion/react';
 import { spring } from '../../../components/motion';
-import { CloseIcon, KeyIcon, PasteIcon, ShieldCheckIcon, ShieldOffIcon, WarningIcon, ClockIcon } from '../../../components/Icons';
+import { Alert } from '../../../components/Alert';
+import { CloseIcon, KeyIcon, PasteIcon, ShieldCheckIcon, ShieldOffIcon, ClockIcon } from '../../../components/Icons';
 import { CodeBlock } from '../CodeBlock';
 import { CLAIM_NAMES, TIME_CLAIMS, decodeJwt, describeTime, tokenStatus, usesSecret, verifyJwt, type DecodedJwt, type VerifyResult } from './jwt';
 
@@ -21,21 +25,15 @@ export function JwtDecoder() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now() / 1000), 15_000); return () => clearInterval(t); }, []);
 
   return (
-    <div className="page-scroll">
-      <div className="tool-page">
-        <header className="tool-head">
-          <div className="stack-xs grow">
-            <h1>JWT decoder</h1>
-            <p className="muted">Paste a token to read its header and claims and see whether it is still valid. Add the secret or public key to check the signature. Tokens never leave your computer.</p>
-          </div>
-        </header>
+    <div className="tool-page">
+        <PageHeader title="JWT decoder" text="Paste a token to read its header and claims and see whether it is still valid. Add the secret or public key to check the signature. Tokens never leave your computer." />
         <div className="tool-grid">
           <section className="tool-input">
             <div className="tool-bar">
               <h2>Token</h2>
               <span className="grow" />
-              <button className="btn ghost small" onClick={() => void navigator.clipboard.readText().then((t) => { setInput(t); setEditing(false); })}><PasteIcon size={14} />Paste</button>
-              {input && <button className="btn ghost small" onClick={() => { setInput(''); setEditing(true); }}><CloseIcon size={14} />Clear</button>}
+              <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => void navigator.clipboard.readText().then((t) => { setInput(t); setEditing(false); })}><PasteIcon size={14} />Paste</button>
+              {input && <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => { setInput(''); setEditing(true); }}><CloseIcon size={14} />Clear</button>}
             </div>
             {decoded && !decoded.encrypted && !editing
               ? <ColoredToken decoded={decoded} onEdit={() => setEditing(true)} />
@@ -47,9 +45,8 @@ export function JwtDecoder() {
 
           {decoded
             ? <Details decoded={decoded} now={now} />
-            : <section className="tool-result empty"><KeyIcon size={28} /><p>The header and claims show up here.</p></section>}
+            : <section className="tool-result empty"><EmptyState icon={<KeyIcon size={24} />} title="No token yet" text="Paste a token and its header and claims show up here." /></section>}
         </div>
-      </div>
     </div>
   );
 }
@@ -70,19 +67,19 @@ function Details({ decoded, now }: { decoded: DecodedJwt; now: number }) {
   return (
     <section className="tool-result jwt-details">
       {decoded.encrypted
-        ? <p className="banner warn inset"><WarningIcon size={15} />This is an encrypted token (JWE). Only the header can be read without the private key.</p>
+        ? <Alert tone="warning" inset>This is an encrypted token (JWE). Only the header can be read without the private key.</Alert>
         : status && (
-          <div className={'jwt-status ' + status.state}>
+          <div className={'sp-alert alert-inset sp-alert--' + (status.state === 'valid' ? 'positive' : status.state === 'expired' ? 'critical' : 'warning')}>
             <ClockIcon size={16} />
             <span className="grow">{status.message}</span>
-            {typeof decoded.payload?.exp === 'number' && <span className="mono small">{new Date(decoded.payload.exp * 1000).toLocaleString()}</span>}
+            {typeof decoded.payload?.exp === 'number' && <span className="sp-mono small">{new Date(decoded.payload.exp * 1000).toLocaleString()}</span>}
           </div>
         )}
       <div className="jwt-section">
         <h3><span className="dot jwt-h-dot" />Header</h3>
         <div className="row wrap">
-          {['alg', 'typ', 'kid'].filter((k) => decoded.header[k] !== undefined).map((k) => <span key={k} className="pill"><b>{k}</b>&nbsp;{String(decoded.header[k])}</span>)}
-          {decoded.header.alg === 'none' && <span className="pill danger">unsigned</span>}
+          {['alg', 'typ', 'kid'].filter((k) => decoded.header[k] !== undefined).map((k) => <span key={k} className="sp-tag sp-tag--neutral"><b>{k}</b>&nbsp;{String(decoded.header[k])}</span>)}
+          {decoded.header.alg === 'none' && <span className="sp-status sp-status--critical">unsigned</span>}
         </div>
         <CodeBlock code={JSON.stringify(decoded.header, null, 2)} title="Header JSON" />
       </div>
@@ -95,11 +92,11 @@ function Details({ decoded, now }: { decoded: DecodedJwt; now: number }) {
                   <tbody>
                     {claims.map(([k, v]) => (
                       <tr key={k}>
-                        <th><span className="mono">{k}</span>{CLAIM_NAMES[k] && <span className="claim-name">{CLAIM_NAMES[k]}</span>}</th>
+                        <th><span className="sp-mono">{k}</span>{CLAIM_NAMES[k] && <span className="claim-name">{CLAIM_NAMES[k]}</span>}</th>
                         <td>
                           {TIME_CLAIMS.has(k) && typeof v === 'number'
-                            ? <><span>{new Date(v * 1000).toLocaleString()}</span> <span className="muted">· {describeTime(v, now)}</span> <span className="mono faint">{v}</span></>
-                            : <span className="mono claim-value">{typeof v === 'string' ? v : JSON.stringify(v)}</span>}
+                            ? <><span>{new Date(v * 1000).toLocaleString()}</span> <span className="sp-muted">· {describeTime(v, now)}</span> <span className="sp-mono faint">{v}</span></>
+                            : <span className="sp-mono claim-value">{typeof v === 'string' ? v : JSON.stringify(v)}</span>}
                         </td>
                       </tr>
                     ))}
@@ -134,23 +131,20 @@ function SignatureCheck({ decoded }: { decoded: DecodedJwt }) {
   return (
     <div className="jwt-verify">
       <div className="tool-bar">
-        <h2><span className="dot jwt-s-dot" />Signature <span className="muted mono small">{alg || 'no alg'}</span></h2>
+        <h2><span className="dot jwt-s-dot" />Signature <span className="sp-muted sp-mono small">{alg || 'no alg'}</span></h2>
         <span className="grow" />
         {secret && (
-          <div className="segmented small">
-            <button className={encoding === 'utf8' ? 'on' : ''} onClick={() => setEncoding('utf8')}>Text</button>
-            <button className={encoding === 'base64' ? 'on' : ''} onClick={() => setEncoding('base64')}>Base64</button>
-          </div>
+          <Segmented label="Secret encoding" value={encoding} onChange={setEncoding} options={[{ value: 'utf8', label: 'Text' }, { value: 'base64', label: 'Base64' }]} />
         )}
       </div>
       {alg !== 'none' && (
         secret
-          ? <input className="key-input mono" type="password" autoComplete="off" spellCheck={false} placeholder="Shared secret" value={value} onChange={(e) => setValue(e.target.value)} />
-          : <textarea className="key-input mono" spellCheck={false} rows={5} placeholder={'-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n\nor a JWK / JWKS (picked by kid)'} value={value} onChange={(e) => setValue(e.target.value)} />
+          ? <input className="key-input sp-mono" type="password" autoComplete="off" spellCheck={false} placeholder="Shared secret" value={value} onChange={(e) => setValue(e.target.value)} />
+          : <textarea className="key-input sp-mono" spellCheck={false} rows={5} placeholder={'-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n\nor a JWK / JWKS (picked by kid)'} value={value} onChange={(e) => setValue(e.target.value)} />
       )}
       <AnimatePresence mode="wait">
         {result && (
-          <motion.p key={String(result.ok) + (result.ok ? '' : result.reason)} className={'verify-result ' + (result.ok ? 'good' : 'bad')}
+          <motion.p key={String(result.ok) + (result.ok ? '' : result.reason)} className={'sp-alert alert-inset sp-alert--' + (result.ok ? 'positive' : 'critical')}
             initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring}>
             {result.ok ? <ShieldCheckIcon size={16} /> : <ShieldOffIcon size={16} />}
             {result.ok ? 'Signature verified' : result.reason}

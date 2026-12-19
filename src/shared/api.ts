@@ -12,8 +12,7 @@ export interface Api {
   setUserName(name: string): Promise<void>;
   setOpenLastVault(value: boolean): Promise<void>;
   setActiveVault(vaultId: string): Promise<void>;
-  setOneOnOneVault(vaultId: string): Promise<void>;
-  /** Saves the theme and moves the window's own controls to match it. */
+  /** Saves the theme and applies it to the window's own controls. */
   setTheme(theme: Theme): Promise<void>;
   /** App updates (from GitHub releases). */
   getUpdateStatus(): Promise<UpdateStatus>;
@@ -66,7 +65,7 @@ export interface Api {
   deleteTimeOff(vaultId: string, person: string, entryId: string): Promise<void>;
   setTimeOffAllowance(vaultId: string, person: string, allowance: number, year?: string): Promise<void>;
 
-  // 1:1 notes (in the vault chosen in settings.oneOnOneVaultId)
+  // 1:1 notes (kept in the vault they are about)
   listOneOnOnes(vaultId: string): Promise<OneOnOnePerson[]>;
   readOneOnOne(vaultId: string, person: string, meetingId: string): Promise<DocFile>;
   writeOneOnOne(vaultId: string, person: string, meetingId: string, text: string, expectedHash: string | null): Promise<{ hash: string; modified: number }>;

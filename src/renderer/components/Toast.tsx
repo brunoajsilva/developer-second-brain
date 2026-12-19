@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { spring } from './motion';
+import { CheckIcon, WarningIcon } from './Icons';
 
 interface Toast {
   id: number;
@@ -21,7 +22,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, tone: Toast['tone'] = 'info') => {
     const id = ++next.current;
     setToasts((t) => [...t.slice(-2), { id, message, tone }]);
-    setTimeout(() => dismiss(id), 4200);
+    setTimeout(() => dismiss(id), 5000);
   }, [dismiss]);
   return (
     <ToastContext.Provider value={show}>
@@ -30,9 +31,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div className="toasts" role="status" aria-live="polite">
           <AnimatePresence initial={false}>
             {toasts.map((t) => (
-              <motion.button key={t.id} layout className={'toast ' + t.tone} onClick={() => dismiss(t.id)}
+              <motion.button key={t.id} layout className="sp-toast" onClick={() => dismiss(t.id)}
                 initial={{ opacity: 0, y: 16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.96 }} transition={spring}>
-                {t.message}
+                {t.tone === 'error' ? <WarningIcon size={16} /> : <CheckIcon size={16} />}{t.message}
               </motion.button>
             ))}
           </AnimatePresence>

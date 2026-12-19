@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /** Loads data and reloads whenever the dependencies change (including the "tick" bumped by folder changes). */
 export function useLoader<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -63,4 +63,12 @@ export function useDismiss(open: boolean, close: () => void) {
       window.removeEventListener('blur', f);
     };
   }, [open, close]);
+}
+
+/** Whether a CSS media query matches, kept up to date. */
+export function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (changed) => { const m = matchMedia(query); m.addEventListener('change', changed); return () => m.removeEventListener('change', changed); },
+    () => matchMedia(query).matches
+  );
 }

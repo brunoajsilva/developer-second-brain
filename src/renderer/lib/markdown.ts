@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { isDark } from './theme';
 import DOMPurify from 'dompurify';
 import footnote from 'markdown-it-footnote';
 import deflist from 'markdown-it-deflist';
@@ -36,8 +37,6 @@ export interface MarkdownEnv {
   vaultId: string;
   /** Folder of the page, relative to Docs/ ('' at the root). */
   baseDir: string;
-  /** Running heading counter (set while rendering). */
-  headingIndex?: number;
   /** Lines removed (frontmatter) before the body, so checkbox line numbers match the file. */
   lineOffset?: number;
 }
@@ -101,13 +100,6 @@ md.renderer.rules.fence = (tokens, idx, o, env, self) => {
   return defaultFence(tokens, idx, o, env, self);
 };
 
-md.renderer.rules.heading_open = (tokens, idx, o, e: unknown, self) => {
-  const env = e as MarkdownEnv;
-  tokens[idx].attrSet('data-h', String(env.headingIndex ?? 0));
-  env.headingIndex = (env.headingIndex ?? 0) + 1;
-  return self.renderToken(tokens, idx, o);
-};
-
 const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, o, _e, self) => self.renderToken(tokens, idx, o));
 md.renderer.rules.link_open = (tokens, idx, o, env, self) => {
   tokens[idx].attrSet('target', '_blank');
@@ -158,30 +150,12 @@ md.core.ruler.after('text_join', 'callouts', (state) => {
   }
 });
 
-export interface Heading {
-  level: number;
-  text: string;
-}
-
-/** Headings (levels 1–3) outside code blocks, for the page outline. */
-export function extractHeadings(text: string): Heading[] {
-  const out: Heading[] = [];
-  let inCode = false;
-  for (const line of text.split('\n')) {
-    if (/^```/.test(line)) inCode = !inCode;
-    if (inCode) continue;
-    const m = line.match(/^(#{1,3})\s+(.+?)\s*#*$/);
-    if (m) out.push({ level: m[1].length, text: m[2] });
-  }
-  return out;
-}
-
 export function renderMarkdown(text: string, env: MarkdownEnv): string {
   const frontmatter = text.match(/^---\n[\s\S]*?\n---\n/);
   const lineOffset = frontmatter ? frontmatter[0].split('\n').length - 1 : 0;
-  const html = md.render(frontmatter ? text.slice(frontmatter[0].length) : text, { ...env, headingIndex: 0, lineOffset });
+  const html = md.render(frontmatter ? text.slice(frontmatter[0].length) : text, { ...env, lineOffset });
   return DOMPurify.sanitize(html, {
-    ADD_ATTR: ['target', 'data-wiki', 'data-h', 'data-code', 'data-line'],
+    ADD_ATTR: ['target', 'data-wiki', 'data-code', 'data-line'],
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|vault):|#|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i
   });
 }
@@ -193,11 +167,9 @@ let diagramCounter = 0;
 export async function renderMermaid(root: HTMLElement): Promise<void> {
   const blocks = Array.from(root.querySelectorAll<HTMLElement>('.mermaid-src'));
   if (!blocks.length) return;
-  mermaidPromise ??= import('mermaid').then((m) => {
-    m.default.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', fontFamily: 'Geist Variable, system-ui, sans-serif' });
-    return m.default;
-  });
+  mermaidPromise ??= import('mermaid').then((m) => m.default);
   const mermaid = await mermaidPromise;
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: isDark() ? 'dark' : 'neutral', fontFamily: 'Geist Variable, system-ui, sans-serif' });
   for (const el of blocks) {
     // stored encoded: DOMPurify drops attributes containing "-->" (mermaid arrows)
     let code = '';

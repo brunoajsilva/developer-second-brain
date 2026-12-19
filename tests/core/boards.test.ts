@@ -30,6 +30,17 @@ describe('boards', () => {
     expect((await listBoards(vault))[0].name).toBe('Sprint 24');
   });
 
+  it('keeps the colour of a column, and ignores one it does not know', async () => {
+    const { vault, board } = await setup();
+    const [todo, doing, done] = board.columns;
+    await saveBoard(vault, { id: board.id, name: board.name, columns: [{ ...todo, tone: 'sky' }, { ...doing, tone: 'red' as never }, { ...done, tone: 'teal' }] });
+    const raw = await fs.readFile(path.join(vault, 'Boards', board.id, '_board.md'), 'utf8');
+    expect(parseFrontmatter(raw).data.columns).toEqual([{ id: 'to-do', name: 'To do', tone: 'sky' }, { id: 'in-progress', name: 'In progress' }, { id: 'done', name: 'Done', done: true, tone: 'teal' }]);
+    expect((await listBoards(vault))[0].columns.map((c) => c.tone)).toEqual(['sky', undefined, 'teal']);
+    await fs.writeFile(path.join(vault, 'Boards', board.id, '_board.md'), raw.replace('tone: sky', 'tone: purple'));
+    expect((await listBoards(vault))[0].columns[0]).toEqual({ id: 'to-do', name: 'To do' });
+  });
+
   it('creates cards with valid YAML, slug-id.md file names and increasing order', async () => {
     const { vault } = await setup();
     const c1 = await saveCard(vault, input('sprint-24', 'Fix timeout: Cards', { due: '2026-12-04', tags: ['cards', 'backend'], priority: 'high', assignee: 'Bruno Silva', body: '- [x] a\n- [ ] b' }), null, 'Bruno Silva');

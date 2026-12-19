@@ -28,7 +28,7 @@ export interface Host {
   notifyVaultChanged(change: VaultChange): void;
   /** Puts text on the clipboard and clears it after `clearAfterMs`, unless something else was copied meanwhile. */
   copyText(text: string, clearAfterMs: number): void;
-  /** Fits the window chrome (macOS window buttons, background) to the theme. */
+  /** Applies the theme to the window's own controls and background. */
   applyTheme(theme: Theme): void;
   updates: {
     status(): UpdateStatus;
@@ -127,9 +127,8 @@ export class AppService {
     getUpdateStatus: async () => this.host.updates.status(),
     checkForUpdates: async () => this.host.updates.check(),
     installUpdate: async () => this.host.updates.install(),
-    setOneOnOneVault: async (id) => void (await this.settings.update((s) => void (s.oneOnOneVaultId = id))),
     setTheme: async (theme) => {
-      const next = theme === 'classic' ? 'classic' : 'stone';
+      const next: Theme = theme === 'light' || theme === 'dark' ? theme : 'system';
       await this.settings.update((s) => void (s.theme = next));
       this.host.applyTheme(next);
     },
@@ -164,7 +163,6 @@ export class AppService {
       await this.settings.update((s) => {
         s.vaults = s.vaults.filter((v) => v.id !== id);
         if (s.activeVaultId === id) s.activeVaultId = '';
-        if (s.oneOnOneVaultId === id) s.oneOnOneVaultId = '';
       });
       await this.forget(id);
     },

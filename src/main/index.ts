@@ -19,7 +19,7 @@ let mainWindow: BrowserWindow | null = null;
 let service: AppService | undefined;
 let updates: UpdateService | undefined;
 /** Last known theme, so a window opened later (macOS dock click) starts with the right chrome. */
-let theme: Theme = 'stone';
+let theme: Theme = 'system';
 
 function openWindow(): BrowserWindow {
   const win = createMainWindow(theme);
@@ -34,12 +34,41 @@ function focusWindow(): void {
   mainWindow.focus();
 }
 
+/**
+ * No menus on Windows and Linux. macOS always has a menu bar, and ⌘C, ⌘V, ⌘Z and ⌘Q only work
+ * while it holds them, so it keeps the app menu and Edit, plus Window for zoom and the side panel.
+ */
+function applicationMenu(): Menu | null {
+  if (process.platform !== 'darwin') return null;
+  return Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' }
+      ]
+    },
+    {
+      label: 'Window',
+      submenu: [
+        { role: 'zoomIn' },
+        // the same key without Shift
+        { role: 'zoomIn', accelerator: 'Command+=', visible: false },
+        { role: 'zoomOut' },
+        { role: 'resetZoom' },
+        { type: 'separator' },
+        { label: 'Toggle Side Panel', accelerator: 'Command+\\', click: () => mainWindow?.webContents.send(IpcChannel.togglePanel) },
+        { role: 'close', visible: false }, { role: 'minimize', visible: false }
+      ]
+    }
+  ]);
+}
+
 async function onReady(): Promise<void> {
   if (process.platform === 'darwin') app.dock?.setIcon(path.join(__dirname, '..', 'icon-mac.png'));
-  if (!devServerUrl) {
-    Menu.setApplicationMenu(null);
-    applyContentSecurityPolicy();
-  }
+  Menu.setApplicationMenu(applicationMenu());
+  if (!devServerUrl) applyContentSecurityPolicy();
 
   const updateService = new UpdateService((status) => mainWindow?.webContents.send(IpcChannel.updateStatus, status));
   updates = updateService;

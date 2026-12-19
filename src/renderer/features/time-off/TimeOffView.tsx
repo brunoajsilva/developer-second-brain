@@ -3,6 +3,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { api, errorMessage } from '../../lib/api';
 import { firstName } from '../../lib/format';
 import { Avatar } from '../../components/Avatar';
+import { Alert } from '../../components/Alert';
+import { PageHeader } from '../../components/PageHeader';
+import { Segmented } from '../../components/Choice';
 import { ease, spring } from '../../components/motion';
 import { BackIcon, ForwardIcon, PlusIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
@@ -53,29 +56,19 @@ export function TimeOffView() {
 
   return (
     <div className="page-scroll">
-      <div className="page-wide stack-lg">
-        <header className="time-off-head">
-          <div className="stack-xs grow">
-            <h1>Time off</h1>
-            <p className="muted">
-              {outToday.length ? <>Out today: {outToday.map((o) => `${firstName(o.person)} (${TYPE_SHORT[o.entry.type].toLowerCase()}${o.entry.half ? `, ${o.entry.half === 'am' ? 'morning' : 'afternoon'}` : ''})`).join(', ')}.</> : 'Everyone is in today.'} Drag across days to book time off; drag a bar to move it or pull its edges to resize.
-            </p>
+      <div className="page page-wide stack-lg">
+        <PageHeader title="Calendar" actions={<button className="sp-btn sp-btn--primary" onClick={() => setDraft({ person: me, start: today, end: today })}><PlusIcon size={16} />Add time off</button>}
+          text={<>{outToday.length ? <>Out today: {outToday.map((o) => `${firstName(o.person)} (${TYPE_SHORT[o.entry.type].toLowerCase()}${o.entry.half ? `, ${o.entry.half === 'am' ? 'morning' : 'afternoon'}` : ''})`).join(', ')}.</> : 'Everyone is in today.'}</>} />
+        <div className="row wrap">
+          <div className="sp-datenav">
+            <button className="sp-icon-btn" aria-label={scale === 'year' ? 'Previous year' : 'Previous month'} onClick={() => step(-1)}><BackIcon size={16} /></button>
+            <span className="sp-datenav__label" aria-live="polite">{scale === 'year' ? cursor.year : `${MONTHS[cursor.month - 1]} ${cursor.year}`}</span>
+            <button className="sp-icon-btn" aria-label={scale === 'year' ? 'Next year' : 'Next month'} onClick={() => step(1)}><ForwardIcon size={16} /></button>
+            <button className="sp-btn sp-btn--ghost" onClick={goToday}>Today</button>
           </div>
-          <div className="period-nav">
-            <button className="icon-btn bordered" aria-label={scale === 'year' ? 'Previous year' : 'Previous month'} onClick={() => step(-1)}><BackIcon size={16} /></button>
-            <button className="btn" onClick={goToday}>Today</button>
-            <button className="icon-btn bordered" aria-label={scale === 'year' ? 'Next year' : 'Next month'} onClick={() => step(1)}><ForwardIcon size={16} /></button>
-            <h2 className="period-title">{scale === 'year' ? cursor.year : `${MONTHS[cursor.month - 1]} ${cursor.year}`}</h2>
-          </div>
-          <div className="segmented">
-            <button className={scale === 'calendar' ? 'on' : ''} onClick={() => setScale('calendar')}>Calendar</button>
-            <button className={scale === 'month' ? 'on' : ''} onClick={() => setScale('month')}>Timeline</button>
-            <button className={scale === 'year' ? 'on' : ''} onClick={() => setScale('year')}>Year</button>
-          </div>
-          <button className="btn primary" onClick={() => setDraft({ person: me, start: today, end: today })}><PlusIcon size={15} />Add time off</button>
-        </header>
-
-        <Legend />
+          <span className="grow" />
+          <Segmented label="View" value={scale} onChange={setScale} options={[{ value: 'calendar', label: 'Month' }, { value: 'month', label: 'Timeline' }, { value: 'year', label: 'Year' }]} />
+        </div>
 
         <AnimatePresence mode="wait" custom={direction} initial={false}>
           <motion.div key={`${scale}-${cursor.year}-${scale === 'year' ? '' : cursor.month}`} custom={direction}
@@ -88,6 +81,8 @@ export function TimeOffView() {
           </motion.div>
         </AnimatePresence>
 
+        <Legend used={typesIn(records, cursor.year, scale === 'year' ? null : cursor.month)} hint={HINTS[scale]} />
+
         <Balances year={cursor.year} people={people} recordOf={recordOf} onChanged={reload} />
       </div>
       <AnimatePresence>
@@ -97,13 +92,30 @@ export function TimeOffView() {
   );
 }
 
-function Legend() {
+const HINTS: Record<Scale, string> = {
+  calendar: 'Drag across days to book. Drag a bar to move it, or pull its edges.',
+  month: 'Drag along a row to book. Click a bar to edit it.',
+  year: 'Click a month to open it.'
+};
+
+/** The kinds of absence on screen, in the usual order, and whether any is a half day. */
+function typesIn(records: TimeOffPerson[], year: number, month: number | null) {
+  const from = iso(year, month ?? 1, 1);
+  const to = month ? iso(year, month, daysInMonth(year, month)) : iso(year, 12, 31);
+  const shown = records.flatMap((r) => r.entries).filter((e) => e.start <= to && e.end >= from);
+  return { types: (Object.keys(TYPE_LABELS) as (keyof typeof TYPE_LABELS)[]).filter((t) => shown.some((e) => e.type === t)), half: shown.some((e) => e.half) };
+}
+
+/** Explains only the colours that are on screen; weekends and holidays are already named in the grid. */
+function Legend({ used, hint }: { used: ReturnType<typeof typesIn>; hint: string }) {
   return (
-    <div className="legend">
-      {(Object.keys(TYPE_LABELS) as (keyof typeof TYPE_LABELS)[]).map((t) => <span key={t}><i className={'type-dot ' + t} />{TYPE_LABELS[t]}</span>)}
-      <span><i className="swatch holiday" />Public holiday</span>
-      <span><i className="swatch weekend" />Weekend</span>
-      <span><i className="swatch half" />Half day</span>
+    <div className="cal-legend">
+      <ul className="sp-legend">
+        {used.types.map((t) => <li key={t}><i className={'type-dot ' + t} />{TYPE_LABELS[t]}</li>)}
+        <li><i className="type-dot holiday" />Public holiday</li>
+        {used.half && <li><i className="type-dot half" />Half day</li>}
+      </ul>
+      <p className="sp-muted small">{hint}</p>
     </div>
   );
 }
@@ -146,8 +158,11 @@ function dragRange(d: CalDrag): [string, string] {
 function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged }: {
   year: number; month: number; people: string[]; recordOf: (p: string) => TimeOffPerson; today: string; onBook: (d: TimeOffDraft) => void; onChanged: () => void;
 }) {
-  const { vault } = useWorkspace();
+  const { vault, data } = useWorkspace();
   const [drag, setDrag] = useState<CalDrag | null>(null);
+  // where a dropped bar was left, until the saved file has been read back (so it does not jump back first)
+  const [dropped, setDropped] = useState<{ id: string; start: string; end: string } | null>(null);
+  useEffect(() => setDropped(null), [data]);
   const [error, setError] = useState('');
   const justDragged = useRef(false);
   const moved = !!drag && drag.to !== drag.anchor;
@@ -168,8 +183,9 @@ function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged
       if (drag.kind === 'create') { onBook({ person: people[0] ?? '', start, end }); return; }
       const e = drag.entry;
       setError('');
+      setDropped({ id: e.id, start, end });
       api.saveTimeOff(vault.id, drag.person, { id: e.id, type: e.type, start, end, ...(e.half && start === end ? { half: e.half } : {}), note: e.note })
-        .then(onChanged).catch((err) => setError(errorMessage(err)));
+        .then(onChanged).catch((err) => { setDropped(null); setError(errorMessage(err)); });
     };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrag(null); };
     window.addEventListener('mousemove', move);
@@ -194,9 +210,13 @@ function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged
   const active = selected.startsWith(monthKey) ? selected : first;
 
   const book = (d: string) => { setSelected(d); onBook({ person: people[0] ?? '', start: d, end: d }); };
+  // the bar being moved or resized is drawn where it would land
+  const preview = drag && drag.kind !== 'create' && range ? { id: drag.entry.id, start: range[0], end: range[1] } : dropped;
+  const placed = (entry: TimeOffEntry): TimeOffEntry => (preview?.id === entry.id ? { ...entry, start: preview.start, end: preview.end } : entry);
   const weekBars = (days: string[]) => {
     const segs = people
       .flatMap((person) => recordOf(person).entries
+        .map(placed)
         .filter((e) => e.start <= days[6] && e.end >= days[0])
         .map((entry) => ({ person, entry, from: entry.start < days[0] ? 0 : days.indexOf(entry.start), to: entry.end > days[6] ? 6 : days.indexOf(entry.end), cs: entry.start < days[0], ce: entry.end > days[6] })))
       .sort((x, y) => x.from - y.from || (y.to - y.from) - (x.to - x.from) || x.person.localeCompare(y.person));
@@ -223,16 +243,17 @@ function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged
 
   return (
     <div className="cal-layout">
-      {error && <p className="banner error inset" style={{ gridColumn: '1 / -1' }}>{error}</p>}
+      {error && <Alert tone="critical" inset>{error}</Alert>}
       <div className={'cal' + (drag ? ' dragging' : '')} role="grid" aria-label={`Time off in ${MONTHS[month - 1]} ${year}`}>
         <div className="cal-head" role="row">{WEEKDAY_LONG.map((w) => <div key={w} role="columnheader">{w}</div>)}</div>
-        <div className="cal-body">
+        <div className="cal-body" style={{ '--weeks': weeks } as React.CSSProperties}>
           {Array.from({ length: weeks }, (_, w) => {
             const days = cells.slice(w * 7, w * 7 + 7);
             const bars = weekBars(days);
             const lanes = bars.reduce((n, x) => Math.max(n, x.lane + 1), 0);
+            const named = days.some((d) => d.startsWith(monthKey) && holidayOn(d));
             return (
-              <div key={days[0]} className="cal-week" style={{ gridTemplateRows: `30px repeat(${lanes}, 22px) minmax(8px, 1fr)` }}>
+              <div key={days[0]} className="cal-week" style={{ gridTemplateRows: `30px ${named ? 'var(--cal-holiday-row) ' : ''}repeat(${lanes}, 22px) minmax(8px, 1fr)` }}>
                 {days.map((d, i) => {
                   const inMonth = d.startsWith(monthKey);
                   const h = holidayOn(d);
@@ -250,17 +271,17 @@ function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged
                       onKeyDown={(e) => { if (inMonth && e.key === 'Enter') { e.preventDefault(); setSelected(d); } }}>
                       <div className="cal-day-top">
                         <b className="cal-num">{Number(d.slice(8))}</b>
-                        {inMonth && h && <span className="cal-holiday" title={h.name + (h.optional ? ' (optional)' : '')}>{h.name}</span>}
                         {crowded && <span className="cal-count" title={`${away} people away`}>{away}</span>}
                         {inMonth && <button className="cal-add" aria-label={`Add time off on ${d}`} title="Add time off" onClick={(e) => { e.stopPropagation(); book(d); }}><PlusIcon size={12} /></button>}
                       </div>
+                      {inMonth && h && <span className="cal-holiday" title={h.name + (h.optional ? ' (optional)' : '')}>{h.name}</span>}
                     </div>
                   );
                 })}
                 {bars.map(({ person, entry, from, to, lane, cs, ce }) => (
                   <button key={person + entry.id + days[0]} className={`cal-bar ${entry.type}${entry.half ? ' half ' + entry.half : ''}${cs ? ' clip-start' : ''}${ce ? ' clip-end' : ''}${drag && drag.kind !== 'create' && drag.entry.id === entry.id ? ' dragging' : ''}`}
                     onMouseDown={(e) => startDrag(e, 'move', person, entry)}
-                    style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2 }}
+                    style={{ gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + (named ? 3 : 2) }}
                     title={`${person}: ${TYPE_LABELS[entry.type]} · ${entry.start}${entry.end !== entry.start ? ' to ' + entry.end : ''}${entry.half ? ` (${halfLabel(entry.half)})` : ''}${entry.note ? ' · ' + entry.note : ''}`}
                     onClick={() => { if (justDragged.current) return; setSelected(entry.start >= monthStart && entry.start <= monthEnd ? entry.start : days[from]); onBook({ person, start: entry.start, end: entry.end, entry }); }}>
                     {!cs && <span className="cal-handle start" onMouseDown={(e) => startDrag(e, 'start', person, entry)} onClick={(e) => e.stopPropagation()} />}
@@ -275,25 +296,25 @@ function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged
       </div>
 
       <aside className="cal-side">
-        <section className="panel cal-panel">
+        <section className="sp-card sp-card--compact cal-panel">
           <header className="cal-panel-head">
             <div className="stack-xs grow">
-              <h2>{fmtDay(active)} <span className="muted">· {WEEKDAY_LONG[(dayOfWeek(active) + 6) % 7]}</span></h2>
+              <h2 className="sp-card__title">{fmtDay(active)} <span className="sp-muted">· {WEEKDAY_LONG[(dayOfWeek(active) + 6) % 7]}</span></h2>
               {activeHoliday && <span className="small tone-warn">{activeHoliday.name}{activeHoliday.optional ? ' (optional)' : ''}</span>}
-              {!activeHoliday && isWeekend(active) && <span className="small muted">Weekend</span>}
+              {!activeHoliday && isWeekend(active) && <span className="small sp-muted">Weekend</span>}
             </div>
-            <button className="btn small" onClick={() => onBook({ person: people[0] ?? '', start: active, end: active })}><PlusIcon size={14} />Add</button>
+            <button className="sp-btn sp-btn--secondary sp-btn--sm" onClick={() => onBook({ person: people[0] ?? '', start: active, end: active })}><PlusIcon size={14} />Add</button>
           </header>
           {dayItems.length === 0
-            ? <p className="muted small cal-empty">Everyone is in.</p>
+            ? <p className="sp-muted small cal-empty">Everyone is in.</p>
             : <ul className="cal-list">
                 {dayItems.map(({ person, entry }) => (
                   <li key={person + entry.id}>
                     <button className="cal-item" onClick={() => onBook({ person, start: entry.start, end: entry.end, entry })}>
-                      <Avatar name={person} size={26} />
+                      <Avatar name={person} />
                       <span className="grow stack-xs">
                         <span className="strong">{person}</span>
-                        <span className="small muted">{TYPE_SHORT[entry.type]}{entry.half ? `, ${halfLabel(entry.half)}` : ''}{entry.start !== entry.end ? ` · ${fmtDay(entry.start)} to ${fmtDay(entry.end)}` : ''}{entry.note ? ` · ${entry.note}` : ''}</span>
+                        <span className="small sp-muted">{TYPE_SHORT[entry.type]}{entry.half ? `, ${halfLabel(entry.half)}` : ''}{entry.start !== entry.end ? ` · ${fmtDay(entry.start)} to ${fmtDay(entry.end)}` : ''}{entry.note ? ` · ${entry.note}` : ''}</span>
                       </span>
                       <i className={'type-dot ' + entry.type} />
                     </button>
@@ -302,20 +323,20 @@ function MonthCalendar({ year, month, people, recordOf, today, onBook, onChanged
               </ul>}
         </section>
 
-        <section className="panel cal-panel">
-          <header className="cal-panel-head"><h2>{MONTHS[month - 1]} overview</h2><span className="muted small">{agenda.length} {agenda.length === 1 ? 'entry' : 'entries'}</span></header>
+        <section className="sp-card sp-card--compact cal-panel">
+          <header className="cal-panel-head"><h2 className="sp-card__title">{MONTHS[month - 1]} overview</h2><span className="sp-muted small">{agenda.length} {agenda.length === 1 ? 'entry' : 'entries'}</span></header>
           {agenda.length === 0
-            ? <p className="muted small cal-empty">Nothing booked this month.</p>
+            ? <p className="sp-muted small cal-empty">Nothing booked this month.</p>
             : <ul className="cal-list">
                 {agenda.map(({ person, entry }) => (
                   <li key={person + entry.id}>
                     <button className="cal-item" onClick={() => { setSelected(entry.start < monthStart ? monthStart : entry.start); }}>
                       <i className={'type-dot ' + entry.type} />
                       <span className="grow stack-xs">
-                        <span><span className="strong">{firstName(person)}</span> <span className="muted">· {TYPE_SHORT[entry.type]}</span></span>
-                        <span className="small muted">{entry.start === entry.end ? fmtDay(entry.start) : `${fmtDay(entry.start)} to ${fmtDay(entry.end)}`}{entry.half ? ` (${halfLabel(entry.half)})` : ''}</span>
+                        <span><span className="strong">{firstName(person)}</span> <span className="sp-muted">· {TYPE_SHORT[entry.type]}</span></span>
+                        <span className="small sp-muted">{entry.start === entry.end ? fmtDay(entry.start) : `${fmtDay(entry.start)} to ${fmtDay(entry.end)}`}{entry.half ? ` (${halfLabel(entry.half)})` : ''}</span>
                       </span>
-                      <span className="small muted">{workingDays(entry)}d</span>
+                      <span className="small sp-mono sp-muted" title="Working days">{workingDays(entry) ? `${workingDays(entry)} d` : '–'}</span>
                     </button>
                   </li>
                 ))}
@@ -342,7 +363,7 @@ function MonthMap({ year, month, people, recordOf, today, onBook }: {
     return () => window.removeEventListener('mouseup', up);
   }, [drag, days, onBook]);
 
-  const columns = `200px repeat(${days.length}, minmax(26px, 1fr))`;
+  const columns = `var(--person-col) repeat(${days.length}, minmax(26px, 1fr))`;
   const threshold = Math.max(2, Math.ceil(people.length * 0.4));
   const outCount = days.map((d) => (!isWorkingDay(d) ? 0 : people.filter((p) => entriesOn(recordOf(p), d).length > 0).length));
 
@@ -359,16 +380,16 @@ function MonthMap({ year, month, people, recordOf, today, onBook }: {
           );
         })}
       </div>
-      {people.length === 0 && <p className="empty-state small">Add people to the team to see them here.</p>}
+      {people.length === 0 && <p className="empty-line">Add people to the team to see them here.</p>}
       {people.map((person) => {
         const record = recordOf(person);
         const balance = vacationBalance(record, year, today);
         return (
           <div key={person} className="map-row" style={{ gridTemplateColumns: columns }} role="row">
             <div className="map-person">
-              <Avatar name={person} size={24} />
+              <Avatar name={person} size="sm" />
               <span className="grow ellipsis">{person}</span>
-              <span className={'balance-chip' + (balance.remaining < 0 ? ' over' : '')} title={`${balance.remaining} of ${balance.allowance} vacation days left in ${year}`}>{balance.remaining}</span>
+              <span className={'sp-count' + (balance.remaining < 0 ? ' over' : '')} title={`${balance.remaining} of ${balance.allowance} vacation days left in ${year}`}>{balance.remaining}</span>
             </div>
             {days.map((d, i) => {
               const h = holidayOn(d);
@@ -410,7 +431,7 @@ function YearMap({ year, people, recordOf, today, onOpenMonth }: { year: number;
     for (let d = iso(year, 1, 1); d.startsWith(String(year)); d = addDays(d, 1)) out.push(d);
     return out;
   }, [year]);
-  const columns = `200px repeat(${days.length}, minmax(2px, 1fr))`;
+  const columns = `var(--person-col) repeat(${days.length}, minmax(2px, 1fr))`;
   return (
     <div className="time-map year" role="grid" aria-label={`Time off in ${year}`}>
       <div className="map-row map-header" style={{ gridTemplateColumns: columns }}>
@@ -424,7 +445,7 @@ function YearMap({ year, people, recordOf, today, onOpenMonth }: { year: number;
         const record = recordOf(person);
         return (
           <div key={person} className="map-row" style={{ gridTemplateColumns: columns }}>
-            <div className="map-person"><Avatar name={person} size={22} /><span className="grow ellipsis">{person}</span></div>
+            <div className="map-person"><Avatar name={person} size="sm" /><span className="grow ellipsis">{person}</span></div>
             {days.map((d, i) => {
               const h = holidayOn(d);
               const month = Number(d.slice(5, 7));
@@ -454,27 +475,27 @@ function Balances({ year, people, recordOf, onChanged }: { year: number; people:
     } catch (e) { setError(errorMessage(e)); }
   };
   return (
-    <section className="panel">
-      <header className="panel-head"><h2>Vacation days in {year}</h2><span className="muted small">Working days only; public holidays and weekends are not counted.</span></header>
-      {error && <p className="banner error inset">{error}</p>}
-      <table className="balances">
-        <thead><tr><th>Person</th><th>Allowance</th><th>Taken</th><th>Booked</th><th>Left</th><th className="bar-col" /></tr></thead>
+    <section className="sp-card sp-card--compact">
+      <header className="sp-card__head"><h2 className="sp-card__title">Vacation days in {year}</h2><span className="sp-card__sub">Working days only, without public holidays and weekends</span></header>
+      {error && <Alert tone="critical" inset>{error}</Alert>}
+      <div className="sp-table-wrap"><table className="sp-table">
+        <thead><tr><th>Person</th><th className="is-num">Allowance</th><th className="is-num">Taken</th><th className="is-num">Booked</th><th className="is-num">Left</th><th className="bar-col">Used</th></tr></thead>
         <tbody>
           {people.map((person) => {
             const b = vacationBalance(recordOf(person), year);
             const pct = (n: number) => `${Math.max(0, Math.min(100, (n / Math.max(b.allowance, 1)) * 100))}%`;
             return (
               <tr key={person}>
-                <td><span className="row"><Avatar name={person} size={22} />{person}</span></td>
-                <td>
+                <td><span className="row"><Avatar name={person} size="sm" />{person}</span></td>
+                <td className="is-num">
                   {editing?.person === person
-                    ? <input className="input small allowance-input" autoFocus value={editing.value} onChange={(e) => setEditing({ person, value: e.target.value })}
+                    ? <input className="sp-input input-sm allowance-input" aria-label={`Allowance for ${person}`} autoFocus value={editing.value} onChange={(e) => setEditing({ person, value: e.target.value })}
                         onBlur={() => void save()} onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(null); }} />
                     : <button className="allowance" title="Change the allowance for this year" onClick={() => setEditing({ person, value: String(b.allowance) })}>{b.allowance}</button>}
                 </td>
-                <td>{b.taken}</td>
-                <td>{b.planned}</td>
-                <td className={b.remaining < 0 ? 'tone-danger strong' : 'strong'}>{b.remaining}</td>
+                <td className="is-num">{b.taken}</td>
+                <td className="is-num">{b.planned}</td>
+                <td className={'is-num strong' + (b.remaining < 0 ? ' tone-danger' : '')}>{b.remaining}{b.remaining < 0 && ' over'}</td>
                 <td className="bar-col">
                   <span className="balance-bar" aria-hidden>
                     <motion.i className="taken" initial={false} animate={{ width: pct(b.taken) }} transition={spring} />
@@ -485,7 +506,7 @@ function Balances({ year, people, recordOf, onChanged }: { year: number; people:
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </section>
   );
 }

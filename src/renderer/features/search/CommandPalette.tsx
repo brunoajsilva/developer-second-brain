@@ -89,13 +89,13 @@ function Palette({ actions, onClose, onSelect }: { actions: PaletteAction[]; onC
             else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
             else if (e.key === 'Enter' && rows[active]) { e.preventDefault(); onSelect(rows[active].target); }
           }} />
-        <label className="toggle-chip">
+        <label className="sp-check">
           <input type="checkbox" checked={allVaults} onChange={(e) => setAllVaults(e.target.checked)} />All vaults
         </label>
       </div>
       <div className="palette-list" ref={list} role="listbox">
         {rows.map((row, i) => {
-          const header = row.group !== lastGroup ? <div className="palette-group" key={'g' + i}>{row.group}</div> : null;
+          const header = row.group !== lastGroup ? <div className="sp-label palette-group" key={'g' + i}>{row.group}</div> : null;
           lastGroup = row.group;
           return [
             header,
@@ -110,10 +110,10 @@ function Palette({ actions, onClose, onSelect }: { actions: PaletteAction[]; onC
             </button>
           ];
         })}
-        {term && rows.length === 0 && <div className="empty-state small">Nothing matches “{query.trim()}”. Try fewer words, or search all vaults.</div>}
+        {term && rows.length === 0 && <div className="empty-line">Nothing matches “{query.trim()}”. Try fewer words, or search all vaults.</div>}
       </div>
       <div className="palette-foot">
-        <span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span>
+        <span><kbd className="sp-kbd">↑</kbd><kbd className="sp-kbd">↓</kbd> move</span><span><kbd className="sp-kbd">↵</kbd> open</span><span><kbd className="sp-kbd">esc</kbd> close</span>
       </div>
     </Modal>
   );

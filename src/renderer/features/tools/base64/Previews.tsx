@@ -81,7 +81,7 @@ export function PdfPreview({ bytes, onFacts }: { bytes: Uint8Array; onFacts: (f:
   return (
     <div className="preview-canvas pdf">
       <div ref={host} className="pdf-pages" />
-      {pages > MAX_PDF_PAGES && <p className="muted small">Showing the first {MAX_PDF_PAGES} of {pages} pages. Save the file to see the rest.</p>}
+      {pages > MAX_PDF_PAGES && <p className="sp-muted small">Showing the first {MAX_PDF_PAGES} of {pages} pages. Save the file to see the rest.</p>}
     </div>
   );
 }
@@ -119,7 +119,7 @@ export function TextPreview({ bytes, kind }: { bytes: Uint8Array; kind: FileKind
   return (
     <div className="preview-text">
       <pre>{text}</pre>
-      {bytes.length > MAX_TEXT && <p className="muted small">Showing the first {Math.round(MAX_TEXT / 1000)} KB.</p>}
+      {bytes.length > MAX_TEXT && <p className="sp-muted small">Showing the first {Math.round(MAX_TEXT / 1000)} KB.</p>}
     </div>
   );
 }

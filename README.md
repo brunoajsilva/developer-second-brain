@@ -1,129 +1,113 @@
 # Developer SecondBrain
 
-Docs and boards as plain Markdown files, in vaults (folders) you choose. On Windows, an installer that updates itself or a portable `.exe`; on macOS, a `.dmg`.
+**One place for a development team's knowledge, work and people.** Docs, boards, a team calendar, 1:1s and everyday tools in a desktop app for macOS and Windows.
 
-## Using it
-- Open the app, type your name, then create a vault (or open a folder shared on your sync drive).
-- Several vaults: a personal one and any number of shared ones. Each vault is a folder with `_vault.md`, `Docs/` and `Boards/`.
-- Shortcuts: `Ctrl/⌘+K` search and commands · `Ctrl/⌘+\` collapse the sidebar · `Alt+←/→` back and forward · `Ctrl/⌘+E` edit the current page · `Ctrl/⌘+Shift+O` switch vault · `Ctrl/⌘+1..9` open a vault · `Ctrl/⌘+Shift+N` quick capture (works from anywhere).
-- When the sync drive creates conflict copies, they show up in the sidebar under "sync conflicts".
+Your content is kept as plain Markdown files in folders you choose. There are no accounts and no server: keep a vault on your computer, or in a synced folder your team shares.
 
-### Vault layout on disk
-```
-My Vault/
-├── _vault.md            id and name of the vault
-├── _team.md             people who can be assigned to cards
-├── Docs/                pages; "Page.md" keeps its sub-pages in "Page/"
-│   └── Architecture/_attachments/   images pasted into pages
-├── Boards/<board-id>/   _board.md (name + columns) and one .md per card
-└── .trash/              everything you delete, recoverable
-```
-Vaults created by v0.1 (Portuguese file names such as `_cofre.md`, `_equipa.md`, `.lixo/`, `_anexos/` and card keys such as `titulo`/`estado`) are converted automatically the first time v0.2 opens them. The old settings file (`definicoes.json`) is imported once into `settings.json`.
+![Today: shortcuts to boards and docs, the next seven days and your work](docs/screenshots/today.png)
 
-## Architecture
-```
-src/
-├── shared/      contracts used by every process: types, the Api interface, IPC channel names
-├── core/        pure Node domain layer (no Electron) — fully unit tested
-│   ├── fs/          atomic writes with conflict detection, safe paths, frontmatter
-│   ├── vault/       vault layout, creation, team, legacy migration, sample content
-│   ├── boards/      boards, cards, fractional ordering keys
-│   ├── docs/        pages, folders, attachments
-│   ├── search/      full-text index and [[backlinks]]
-│   ├── conflicts/   sync-drive conflict copies
-│   └── settings/    per-user settings outside the vaults
-├── main/        Electron main process
-│   ├── index.ts         lifecycle, single instance, global shortcut
-│   ├── window.ts        BrowserWindow (context isolation + sandbox, no external navigation)
-│   ├── security.ts      Content-Security-Policy
-│   ├── vault-protocol.ts  vault:// for attachment images, confined to the vault
-│   ├── ipc.ts           one invoke channel → AppService
-│   └── services/        AppService (implements Api), VaultWatcher, error mapping
-├── preload/     exposes a typed `window.bridge` (no Node in the page)
-└── renderer/    React UI
-    ├── app/         shell, navigation history, workspace context, vault data
-    ├── components/  design-system pieces: Modal, Menu, Toast, Avatar, icons, motion presets, Markdown
-    ├── features/    one folder per screen: today, boards, docs, search, vaults, conflicts, capture, layout
-    ├── lib/         API client, hooks, formatting, Markdown rendering
-    └── styles/      tokens, controls, shell, views, prose
-```
-The renderer never touches the file system. It calls `api.someMethod(...)`, which becomes one IPC call; the main process runs it through `AppService`, which delegates to `core/` and turns errors into typed results (`conflict`, `invalid`, `missing`, `permission`).
+## Start the day
 
-## Developing
-    npm install
-    npm run dev        # Electron + Vite with hot reload
-    npm test           # tests for the core layer (including the migration)
-    npm run typecheck
-    npm run build      # compiles to dist/
+**Today** shows what needs you: shortcuts to every board and collection, the next seven days with due dates and who is away, your open cards, anything blocked or late, and the pages edited recently.
 
-## Building the apps
+## Plan the work
 
-### On GitHub (recommended, nothing to install)
-`.github/workflows/build.yml` builds the Windows `.exe` files on a Windows runner and the macOS `.dmg` on a Mac runner.
+**Boards** are kanban boards with coloured columns, assignees, due dates, priorities, tags and checklists. Drag cards between columns, filter by person or tag, and capture a card from anywhere with `⌘⇧N` / `Ctrl+Shift+N`.
 
-- **On every push to `main`** (or manually, in *Actions → Build → Run workflow*): runs the tests and builds everything. Download it from *Actions →* the run *→ Artifacts* (kept for 30 days).
-- **To publish a version**, change `version` in `package.json` and push to `main`. When the build passes, GitHub tags the commit (`v0.2.1`) and creates the *Release*. If that version already exists, the tag moves to the new commit and the release files are replaced. Installed apps only see a new version when the number goes up. You can still push a `v*` tag by hand.
+![A board with coloured columns and filters by person](docs/screenshots/boards.png)
 
-  Each release has:
-  - `DeveloperSecondBrain-Setup-<version>.exe`: Windows installer (no admin rights needed). **Updates itself.**
-  - `secondbrain.exe`: Windows portable, nothing to install. Tells you when there is a new version.
-  - `DeveloperSecondBrain-<version>-mac-arm64.dmg` (Apple Silicon: M1 and later) and `…-mac-x64.dmg` (Intel Macs). Tell you when there is a new version.
-  - `latest.yml` and `.blockmap`: used by the installed Windows app to update itself. Keep them in the release.
+![A card with its checklist, assignee, due date, priority and tags](docs/screenshots/card.png)
 
-### Locally
-    npm install
-    npm run dist       # Windows: release/DeveloperSecondBrain-Setup-<version>.exe and release/secondbrain.exe
-    npm run dist:mac   # macOS:   release/DeveloperSecondBrain-<version>-mac-arm64.dmg and -mac-x64.dmg
+## Write it down
 
-## Updates
+**Docs** are pages grouped in collections, with sub-pages, tables, checklists, code, diagrams and pasted images. Link pages with `[[title]]` and see which pages link back.
 
-The app checks the latest GitHub release 15 seconds after it starts and every 6 hours after that. You can also check by hand: click your name at the bottom of the sidebar, then *Check for updates*.
+![A documentation page with a table, a diagram and a checklist](docs/screenshots/docs.png)
 
-- **Windows, installed:** the new version downloads in the background. It installs when you close the app, or straight away with *Restart* at the bottom of the sidebar.
-- **macOS and the portable `.exe`:** a notice at the bottom of the sidebar offers the download. macOS only lets an app replace itself when it is signed with an Apple Developer ID, which this one isn't.
+**Search** (`⌘K` / `Ctrl+K`) finds pages and cards by title or text, in one vault or all of them.
 
-## Opening it on macOS the first time
+![Search results for pages and cards](docs/screenshots/search.png)
 
-The app is not from the App Store and isn't signed with an Apple certificate, so macOS blocks it the first time. Drag it to *Applications*, try to open it once, then go to *System Settings → Privacy & Security → Open Anyway*. Or, in Terminal:
+## Look after the team
 
-    xattr -dr com.apple.quarantine "/Applications/Developer SecondBrain.app"
+**Calendar** shows who is away, alongside Portuguese public holidays. Drag across days to book, drag a bar to move it, and keep track of vacation days by month, timeline or year.
 
-You only need to do this once per version.
+![Month calendar with the team's time off](docs/screenshots/calendar.png)
 
-## Installing on another computer (from the public repository)
+**People Follow-up** keeps feedback, 1:1s and reviews for each person: an agenda for the next conversation, action items that stay open until done, and a reminder when a 1:1 is due.
 
-**Windows** (PowerShell, nothing to install; needs a published release):
+![Feedback about a team member](docs/screenshots/follow-up.png)
+
+Write reviews from a template, with your earlier feedback beside the page.
+
+![A performance review with the feedback to draw on](docs/screenshots/review.png)
+
+> These notes live in the vault. In a shared vault, anyone with access to the folder can read them.
+
+## Share the logins
+
+**Passwords** keeps the team's shared logins together, hidden until you ask, with copy buttons and a password generator.
+
+![A shared login](docs/screenshots/passwords.png)
+
+> Logins are **not encrypted**: they are plain text files in the vault. Only keep there what everyone with access to the folder may read.
+
+## Everyday tools
+
+They run on your computer, so nothing you paste leaves it.
+
+| Tool | What it does |
+| --- | --- |
+| Base64 viewer | See what is inside a base64 string or data URI, or turn a file into base64 |
+| SVG editor | Edit SVG code with a live preview, and save it as SVG or PNG |
+| JSON tools | Beautify, minify and find errors by line and column |
+| JWT decoder | Read a token, check its expiry and verify the signature |
+| Base64 encode / decode | Text to base64 and back |
+| HTML encode / decode | Escape text for HTML, or turn entities back into characters |
+
+![SVG editor with a live preview](docs/screenshots/tool-svg.png)
+
+![JSON formatting and checks](docs/screenshots/tool-json.png)
+
+## Make it yours
+
+- **Light and dark**, or follow the system.
+- **Turn features on and off** per vault, so each team sees only what it uses.
+- **Several vaults**: a personal one and as many shared ones as you need.
+- **Recoverable**: deleted items go to the vault's trash, and sync conflicts are shown for you to resolve.
+
+![A board in the dark theme](docs/screenshots/dark.png)
+
+![Settings, where features are turned on and off](docs/screenshots/settings.png)
+
+## Get it
+
+Download the latest version from [Releases](https://github.com/brunoajsilva/developer-second-brain/releases/latest).
+
+| System | File | Updates |
+| --- | --- | --- |
+| Windows | `DeveloperSecondBrain-Setup-<version>.exe` | Installs updates itself |
+| Windows, portable | `secondbrain.exe` | Tells you when there is one |
+| macOS, Apple Silicon or Intel | `.dmg` (`arm64` or `x64`) | Tells you when there is one |
+
+Or from a terminal. Windows (PowerShell):
 
 ```
 irm https://raw.githubusercontent.com/brunoajsilva/developer-second-brain/main/scripts/install.ps1 | iex
 ```
 
-Downloads the latest `secondbrain.exe` to `%LOCALAPPDATA%\SecondBrain`, adds the folder to `PATH` and creates a Start menu shortcut. Run the same command again to update.
-
-**macOS/Linux** (needs Node 22+ and Git):
+macOS and Linux (needs Node 22+ and Git):
 
 ```
 curl -fsSL https://raw.githubusercontent.com/brunoajsilva/developer-second-brain/main/scripts/install.sh | bash
 ```
 
-Then, in any new terminal: `secondbrain`.
+**First time on macOS:** the app is not signed with an Apple certificate, so macOS blocks it. Try to open it once, then go to *System Settings → Privacy & Security → Open Anyway*.
 
-## Opening it from the terminal (`secondbrain`)
+## Built with
 
-**macOS/Linux/Windows, from source** (needs Node):
-
-```
-npm install
-npm run cli:install    # builds and registers the "secondbrain" command (npm link)
-secondbrain            # opens the app; the terminal stays free
-```
-
-To remove it: `npm unlink -g developer-secondbrain`.
-
-**Windows, with the portable executable:** the file is called `secondbrain.exe`. Put it in a folder (for example `C:\Tools`), add that folder to `PATH` and type `secondbrain` in a new terminal.
+Electron, React, TypeScript and CodeMirror. To build or change it, see the [development notes](docs/DEVELOPMENT.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Bruno Silva. Free to use, copy, modify and distribute, including commercially, as long as the copyright notice is kept.
-
-The app bundles open-source packages under their own licences (MIT, ISC, BSD, Apache-2.0, MPL-2.0, EPL-2.0 and the SIL Open Font License for the Geist font). `npm run build` lists all of them, with their licence texts, in `dist/THIRD_PARTY_NOTICES.txt`, which ships with the app.
+[MIT](LICENSE) © 2026 Bruno Silva. The open-source packages it bundles keep their own licences, listed in `THIRD_PARTY_NOTICES.txt` inside the app.

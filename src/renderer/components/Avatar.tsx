@@ -1,15 +1,9 @@
 import { initials } from '../lib/format';
+import { toneOf } from '../lib/tone';
 
-// Stable hue per person, from a small set that reads well on white.
-const HUES = [222, 262, 168, 24, 338, 196, 140, 290];
-const hueOf = (name: string) => HUES[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length];
-
-export function Avatar({ name, size = 22 }: { name: string; size?: number }) {
-  if (!name) return <span className="avatar empty" style={{ width: size, height: size }} title="Unassigned" aria-label="Unassigned" />;
-  const h = hueOf(name);
-  return (
-    <span className="avatar" title={name} style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: `hsl(${h} 70% 94%)`, color: `hsl(${h} 55% 34%)` }}>
-      {initials(name)}
-    </span>
-  );
+/** Initials on a soft tone that comes from the name. sm 24px in lists, md 32px, lg 40px in headers. */
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const sized = size === 'md' ? '' : ` sp-avatar--${size}`;
+  if (!name) return <span className={'sp-avatar avatar-empty' + sized} role="img" aria-label="Unassigned" title="Unassigned" />;
+  return <span className={`sp-avatar sp-avatar--${toneOf(name)}${sized}`} role="img" aria-label={name} title={name}>{initials(name)}</span>;
 }

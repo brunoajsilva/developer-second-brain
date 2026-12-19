@@ -1,7 +1,7 @@
-@import './tokens.css';
+@import './sereno-painel.css';
+@import './app-tokens.css';
 @import './base.css';
 @import './controls.css';
 @import './shell.css';
 @import './views.css';
 @import './prose.css';
-@import './theme-stone.css';

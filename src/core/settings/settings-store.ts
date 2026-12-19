@@ -4,9 +4,13 @@ import * as path from 'node:path';
 import { pathExists, writeTextFile } from '../fs/file-store';
 import { readVaultFeatures, readVaultMeta } from '../vault/vault';
 import { VAULT_FILE } from '../vault/layout';
-import type { Settings, VaultInfo, VaultRecord } from '../../shared/types';
+import type { Settings, Theme, VaultInfo, VaultRecord } from '../../shared/types';
 
-export const defaultSettings = (): Settings => ({ userName: '', openLastVault: false, activeVaultId: '', vaults: [], oneOnOneVaultId: '', theme: 'stone' });
+/** Stone and Classic, the themes of v0.3, were both light, so they stay light. */
+const readTheme = (value: unknown): Theme =>
+  value === 'light' || value === 'dark' ? value : value === 'stone' || value === 'classic' ? 'light' : 'system';
+
+export const defaultSettings = (): Settings => ({ userName: '', openLastVault: false, activeVaultId: '', vaults: [], theme: 'system' });
 
 /** Settings file written by versions before v0.2 (Portuguese keys), next to the current one. */
 export const LEGACY_SETTINGS_FILE = 'definicoes.json';
@@ -64,7 +68,7 @@ function normalize(raw: unknown): Settings {
           return record;
         })
     : [];
-  return { userName: String(j.userName ?? ''), openLastVault: j.openLastVault === true, activeVaultId: String(j.activeVaultId ?? ''), vaults, oneOnOneVaultId: String(j.oneOnOneVaultId ?? ''), theme: j.theme === 'classic' ? 'classic' : 'stone' };
+  return { userName: String(j.userName ?? ''), openLastVault: j.openLastVault === true, activeVaultId: String(j.activeVaultId ?? ''), vaults, theme: readTheme(j.theme) };
 }
 
 /** Unique, non-empty feature ids; anything else is dropped. */

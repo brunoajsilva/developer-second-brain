@@ -25,22 +25,22 @@ export function QuickCapture({ boardId, onClose }: { boardId?: string; onClose: 
     }
   };
   return (
-    <Modal onClose={onClose} className="capture" size="md">
+    <Modal onClose={onClose} className="capture">
       <form onSubmit={(e) => { e.preventDefault(); if (title.trim()) void create(false); }}>
         <input className="capture-input" autoFocus placeholder="What needs to be done?" value={title} onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && title.trim()) { e.preventDefault(); void create(e.shiftKey); } }} />
         <div className="capture-foot">
           <label className="inline-select">
-            <span className="muted">Board</span>
+            <span className="sp-muted">Board</span>
             <select value={board} onChange={(e) => setBoard(e.target.value)}>
               {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </label>
-          <span className="muted grow">Assigned to {settings.userName || 'nobody'}</span>
-          <span className="key-hint"><kbd>↵</kbd> add <kbd>⇧↵</kbd> add and open</span>
-          <button className="btn primary small" type="submit" disabled={!title.trim()}><EnterIcon size={14} />Add card</button>
+          <span className="sp-muted">Assigned to {settings.userName || 'nobody'}</span>
+          <span className="key-hint"><kbd className="sp-kbd">⇧↵</kbd> add and open</span>
+          <button className="sp-btn sp-btn--primary sp-btn--sm" type="submit" disabled={!title.trim()}><EnterIcon size={14} />Add card</button>
         </div>
-        {error && <p className="error-text pad">{error}</p>}
+        {error && <p className="sp-field__error pad">{error}</p>}
       </form>
     </Modal>
   );

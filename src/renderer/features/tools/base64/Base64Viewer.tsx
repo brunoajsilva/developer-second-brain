@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PageHeader } from '../../../components/PageHeader';
+import { EmptyState } from '../../../components/EmptyState';
+import { Segmented } from '../../../components/Choice';
 import { AnimatePresence, motion } from 'motion/react';
 import { useToast } from '../../../components/Toast';
+import { Alert } from '../../../components/Alert';
 import { ease, spring } from '../../../components/motion';
 import {
-  ArchiveIcon, AudioIcon, BinaryFileIcon, CloseIcon, CodeIcon, CopyIcon, FontIcon, ImageIcon, JsonIcon, PageIcon, PasteIcon, SaveIcon, UnknownFileIcon, UploadIcon, VideoIcon, WarningIcon
+  ArchiveIcon, AudioIcon, BinaryFileIcon, CloseIcon, CodeIcon, CopyIcon, FontIcon, ImageIcon, JsonIcon, PageIcon, PasteIcon, SaveIcon, UnknownFileIcon, UploadIcon, VideoIcon
 } from '../../../components/Icons';
 import { Base64Error, encodeBase64, formatBytes, hexDump, parseBase64, toUrlSafe, type ParsedBase64 } from './base64';
 import { detectFileKind, type FileKind } from './file-signature';
@@ -28,20 +32,10 @@ export function Base64Viewer() {
   };
 
   return (
-    <div className="page-scroll" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
+    <div className="tool-page" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
       onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) void openFile(f); }}>
-      <div className="tool-page">
-        <header className="tool-head">
-          <div className="stack-xs grow">
-            <h1>Base64 viewer</h1>
-            <p className="muted">Paste base64 or a data URI to see what is inside. The type comes from the bytes themselves, not from a name. Drop any file here to get its base64.</p>
-          </div>
-          <div className="segmented" role="tablist" aria-label="Direction">
-            {(['decode', 'encode'] as Mode[]).map((m) => (
-              <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'decode' ? 'Base64 → file' : 'File → base64'}</button>
-            ))}
-          </div>
-        </header>
+      <>
+        <PageHeader title="Base64 viewer" text="Paste base64 or a data URI to see what is inside. The type comes from the bytes themselves, not from a name. Drop any file here to get its base64." actions={<Segmented label="Direction" value={mode} onChange={setMode} options={[{ value: 'decode', label: 'Base64 → file' }, { value: 'encode', label: 'File → base64' }]} />} />
 
         <AnimatePresence mode="wait" initial={false}>
           {mode === 'decode'
@@ -51,7 +45,7 @@ export function Base64Viewer() {
               </motion.div>}
         </AnimatePresence>
         <input ref={fileInput} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void openFile(f); e.target.value = ''; }} />
-      </div>
+      </>
       <AnimatePresence>
         {dragging && (
           <motion.div className="drop-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={ease}>
@@ -82,8 +76,8 @@ function Decoder({ input, onInput }: { input: string; onInput: (s: string) => vo
         <div className="tool-bar">
           <h2>Base64</h2>
           <span className="grow" />
-          <button className="btn ghost small" onClick={() => void paste()}><PasteIcon size={14} />Paste</button>
-          {input && <button className="btn ghost small" onClick={() => onInput('')}><CloseIcon size={14} />Clear</button>}
+          <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => void paste()}><PasteIcon size={14} />Paste</button>
+          {input && <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => onInput('')}><CloseIcon size={14} />Clear</button>}
         </div>
         <textarea className="code-area" spellCheck={false} autoFocus value={input} onChange={(e) => onInput(e.target.value)}
           placeholder={'iVBORw0KGgoAAAANSUhEUgAA…\n\nAlso accepted: data:image/png;base64,…, base64url, line breaks and surrounding quotes.'} />
@@ -95,7 +89,7 @@ function Decoder({ input, onInput }: { input: string; onInput: (s: string) => vo
       </section>
       {parsed
         ? <Result key={parsed.bytes.length + ':' + input.length} bytes={parsed.bytes} declaredMime={parsed.declaredMime} />
-        : <section className="tool-result empty"><BinaryFileIcon size={28} /><p>The decoded file shows up here.</p></section>}
+        : <section className="tool-result empty"><EmptyState icon={<BinaryFileIcon size={24} />} title="Nothing decoded yet" text="Paste base64 and the file shows up here." /></section>}
     </div>
   );
 }
@@ -118,7 +112,7 @@ function Encoder({ file, onPick, onClear, onDecode }: { file: { name: string; by
       <button className="dropzone" onClick={onPick}>
         <UploadIcon size={26} />
         <b>Choose a file or drop it anywhere on this page</b>
-        <span className="muted">It never leaves your computer.</span>
+        <span className="sp-muted">It never leaves your computer.</span>
       </button>
     );
   }
@@ -128,18 +122,18 @@ function Encoder({ file, onPick, onClear, onDecode }: { file: { name: string; by
         <div className="tool-bar">
           <h2 className="ellipsis">{file.name}</h2>
           <span className="grow" />
-          <button className="btn ghost small" onClick={onPick}>Choose another…</button>
-          <button className="icon-btn" aria-label="Clear" onClick={onClear}><CloseIcon size={15} /></button>
+          <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={onPick}>Choose another…</button>
+          <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label="Clear" onClick={onClear}><CloseIcon size={16} /></button>
         </div>
         <textarea className="code-area" readOnly spellCheck={false} value={output} />
         <div className="tool-options">
-          <label className="check"><input type="checkbox" checked={dataUri} onChange={(e) => setDataUri(e.target.checked)} />Data URI</label>
-          <label className="check"><input type="checkbox" checked={urlSafe} disabled={dataUri} onChange={(e) => setUrlSafe(e.target.checked)} />URL-safe</label>
-          <label className="check"><input type="checkbox" checked={wrap} disabled={dataUri} onChange={(e) => setWrap(e.target.checked)} />Wrap at 76</label>
+          <label className="sp-check"><input type="checkbox" checked={dataUri} onChange={(e) => setDataUri(e.target.checked)} />Data URI</label>
+          <label className="sp-check"><input type="checkbox" checked={urlSafe} disabled={dataUri} onChange={(e) => setUrlSafe(e.target.checked)} />URL-safe</label>
+          <label className="sp-check"><input type="checkbox" checked={wrap} disabled={dataUri} onChange={(e) => setWrap(e.target.checked)} />Wrap at 76</label>
           <span className="grow" />
-          <span className="muted small">{output.length.toLocaleString()} characters</span>
-          <button className="btn ghost small" onClick={() => onDecode(output)}>Open in decoder</button>
-          <button className="btn primary small" onClick={() => void navigator.clipboard.writeText(output).then(() => toast('Base64 copied'))}><CopyIcon size={14} />Copy</button>
+          <span className="sp-muted small">{output.length.toLocaleString()} characters</span>
+          <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => onDecode(output)}>Open in decoder</button>
+          <button className="sp-btn sp-btn--primary sp-btn--sm" onClick={() => void navigator.clipboard.writeText(output).then(() => toast('Base64 copied'))}><CopyIcon size={14} />Copy</button>
         </div>
       </section>
       <Result bytes={file.bytes} declaredMime={null} fileName={file.name} />
@@ -179,19 +173,17 @@ function Result({ bytes, declaredMime, fileName }: { bytes: Uint8Array; declared
         <span className={'kind-badge kind-' + kind.preview}>{kind.label === 'Unknown binary' ? <UnknownFileIcon size={18} /> : KIND_ICONS[kind.preview]}</span>
         <div className="stack-xs grow">
           <b>{kind.label}</b>
-          <span className="muted small"><span className="mono">{kind.mime}</span> · {formatBytes(bytes.length)}{bytes.length >= 1024 ? ` (${bytes.length.toLocaleString()} bytes)` : ''}{facts.detail ? ` · ${facts.detail}` : ''}</span>
+          <span className="sp-muted small"><span className="sp-mono">{kind.mime}</span> · {formatBytes(bytes.length)}{bytes.length >= 1024 ? ` (${bytes.length.toLocaleString()} bytes)` : ''}{facts.detail ? ` · ${facts.detail}` : ''}</span>
         </div>
-        <button className="btn small" onClick={() => void navigator.clipboard.writeText(`data:${kind.mime};base64,${encodeBase64(bytes)}`).then(() => toast('Data URI copied'))}><CopyIcon size={14} />Data URI</button>
-        <a className="btn primary small" href={url} download={saveName}><SaveIcon size={14} />Save .{kind.extension}</a>
+        <button className="sp-btn sp-btn--secondary sp-btn--sm" onClick={() => void navigator.clipboard.writeText(`data:${kind.mime};base64,${encodeBase64(bytes)}`).then(() => toast('Data URI copied'))}><CopyIcon size={14} />Data URI</button>
+        <a className="sp-btn sp-btn--primary sp-btn--sm" href={url} download={saveName}><SaveIcon size={14} />Save .{kind.extension}</a>
       </header>
-      {mismatch && <p className="banner warn"><WarningIcon size={15} />The data URI says <b className="mono">{declaredMime}</b>, but the bytes are {/^[AEIOU]/.test(kind.label) ? 'an' : 'a'} {kind.label}.</p>}
-      {facts.error && <p className="banner error">{facts.error}</p>}
+      {mismatch && <Alert tone="warning">The data URI says <b className="sp-mono">{declaredMime}</b>, but the bytes are {/^[AEIOU]/.test(kind.label) ? 'an' : 'a'} {kind.label}.</Alert>}
+      {facts.error && <Alert tone="critical">{facts.error}</Alert>}
 
       <div className="result-tabs">
-        <div className="segmented small" role="tablist">
-          {tabs.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>)}
-        </div>
-        {sha && <span className="sha mono" title="SHA-256 of the decoded bytes">sha256 {sha.slice(0, 16)}…<button className="icon-btn tiny" aria-label="Copy SHA-256" onClick={() => void navigator.clipboard.writeText(sha).then(() => toast('SHA-256 copied'))}><CopyIcon size={12} /></button></span>}
+        <Segmented label="View" value={tab} onChange={setTab} options={tabs.map(([value, label]) => ({ value, label }))} />
+        {sha && <span className="sha sp-mono" title="SHA-256 of the decoded bytes">sha256 {sha.slice(0, 16)}…<button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label="Copy SHA-256" onClick={() => void navigator.clipboard.writeText(sha).then(() => toast('SHA-256 copied'))}><CopyIcon size={12} /></button></span>}
       </div>
 
       <div className="result-body">
@@ -205,9 +197,9 @@ function Result({ bytes, declaredMime, fileName }: { bytes: Uint8Array; declared
         {tab === 'text' && <TextPreview bytes={bytes} kind={kind} />}
         {tab === 'hex' && (
           <div className="preview-text">
-            {!canPreview && !textual && <p className="muted small hex-note">There is no preview for this type. Save the file to open it with another app, or read the bytes below.</p>}
+            {!canPreview && !textual && <p className="sp-muted small hex-note">There is no preview for this type. Save the file to open it with another app, or read the bytes below.</p>}
             <pre className="hex">{hexDump(bytes, HEX_LIMIT)}</pre>
-            {bytes.length > HEX_LIMIT && <p className="muted small">Showing the first {HEX_LIMIT / 1024} KB of {formatBytes(bytes.length)}.</p>}
+            {bytes.length > HEX_LIMIT && <p className="sp-muted small">Showing the first {HEX_LIMIT / 1024} KB of {formatBytes(bytes.length)}.</p>}
           </div>
         )}
       </div>

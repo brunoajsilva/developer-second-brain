@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Segmented } from '../../components/Choice';
 import { api, errorMessage } from '../../lib/api';
 import { ConfirmDialog, DialogActions, Modal } from '../../components/Modal';
 import { useWorkspace } from '../../app/workspace';
@@ -67,49 +68,43 @@ export function TimeOffDialog({ draft, people, records, onClose, onSaved }: { dr
   return (
     <Modal title={draft.entry ? 'Edit time off' : 'Add time off'} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <label className="field">
-          <span>Who</span>
-          <select className="input" value={person} disabled={!!draft.entry} onChange={(e) => setPerson(e.target.value)}>
+        <label className="sp-field">
+          <span className="sp-field__label">Who</span>
+          <select className="sp-input" value={person} disabled={!!draft.entry} onChange={(e) => setPerson(e.target.value)}>
             {people.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </label>
-        <div className="field">
-          <span>Type</span>
-          <div className="segmented full" role="radiogroup">
-            {TYPES.map((t) => <button type="button" key={t} role="radio" aria-checked={type === t} className={type === t ? 'on' : ''} onClick={() => setType(t)}><i className={'type-dot ' + t} />{TYPE_SHORT[t]}</button>)}
-          </div>
+        <div className="sp-field">
+          <span className="sp-field__label">Type</span>
+          <Segmented full label="Type" value={type} onChange={setType} options={TYPES.map((t) => ({ value: t, label: TYPE_SHORT[t], icon: <i className={'type-dot ' + t} /> }))} />
         </div>
         <div className="row">
-          <label className="field grow"><span>From</span><input className="input mono" type="date" value={start} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>
-          <label className="field grow"><span>To</span><input className="input mono" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
+          <label className="sp-field grow"><span className="sp-field__label">From</span><input className="sp-input mono" type="date" value={start} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label>
+          <label className="sp-field grow"><span className="sp-field__label">To</span><input className="sp-input mono" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
         </div>
         {singleDay && (
-          <div className="segmented full small" role="radiogroup" aria-label="Part of the day">
-            {([['', 'Full day'], ['am', 'Morning'], ['pm', 'Afternoon']] as const).map(([v, label]) => (
-              <button type="button" key={v || 'full'} role="radio" aria-checked={half === v} className={half === v ? 'on' : ''} onClick={() => setHalf(v)}>{label}</button>
-            ))}
-          </div>
+          <Segmented full label="Part of the day" value={half} onChange={setHalf} options={[{ value: '', label: 'Full day' }, { value: 'am', label: 'Morning' }, { value: 'pm', label: 'Afternoon' }]} />
         )}
-        <label className="field">
-          <span>{type === 'leave' ? 'Kind of leave' : <>Note <span className="muted">(optional)</span></>}</span>
-          <input className="input" value={note} maxLength={120} placeholder={type === 'leave' ? 'e.g. Parental leave' : 'e.g. Summer holiday, KubeCon'} onChange={(e) => setNote(e.target.value)} />
+        <label className="sp-field">
+          <span className="sp-field__label">{type === 'leave' ? 'Kind of leave' : <>Note <span className="sp-muted">(optional)</span></>}</span>
+          <input className="sp-input" value={note} maxLength={120} placeholder={type === 'leave' ? 'e.g. Parental leave' : 'e.g. Summer holiday, KubeCon'} onChange={(e) => setNote(e.target.value)} />
         </label>
         {type === 'leave' && (
           <div className="reason-chips" role="group" aria-label="Common kinds of leave">
-            {LEAVE_REASONS.map((r) => <button type="button" key={r} className={'reason-chip' + (note === r ? ' on' : '')} onClick={() => setNote(r)}>{r}</button>)}
+            {LEAVE_REASONS.map((r) => <button type="button" key={r} className="sp-chip" aria-pressed={note === r} onClick={() => setNote(r)}>{r}</button>)}
           </div>
         )}
         <p className="time-off-summary">
           <b>{days} working day{days === 1 ? '' : 's'}</b>
-          {holidaysInside.length > 0 && <span className="muted"> · skips {holidaysInside.join(', ')}</span>}
-          {(type === 'leave' || type === 'sick') && <span className="muted"> · not deducted from vacation days</span>}
-          {after && <span className={after.left < 0 ? 'tone-danger' : 'muted'}> · {after.left < 0 ? `${-after.left} over the ${after.year} allowance` : `${after.left} vacation days left in ${after.year}`}</span>}
+          {holidaysInside.length > 0 && <span className="sp-muted"> · skips {holidaysInside.join(', ')}</span>}
+          {(type === 'leave' || type === 'sick') && <span className="sp-muted"> · not deducted from vacation days</span>}
+          {after && <span className={after.left < 0 ? 'tone-danger' : 'sp-muted'}> · {after.left < 0 ? `${-after.left} over the ${after.year} allowance` : `${after.left} vacation days left in ${after.year}`}</span>}
         </p>
-        {error && <p className="error-text">{error}</p>}
+        {error && <p className="sp-field__error">{error}</p>}
         <DialogActions>
-          {draft.entry && <button type="button" className="btn ghost danger push-left" onClick={() => setConfirmDelete(true)}>Remove…</button>}
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!start || !end || end < start || !person}>{draft.entry ? 'Save changes' : 'Add time off'}</button>
+          {draft.entry && <button type="button" className="sp-btn sp-btn--danger push-left" onClick={() => setConfirmDelete(true)}>Remove…</button>}
+          <button type="button" className="sp-btn sp-btn--secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" className="sp-btn sp-btn--primary" disabled={!start || !end || end < start || !person}>{draft.entry ? 'Save changes' : 'Add time off'}</button>
         </DialogActions>
       </form>
     </Modal>

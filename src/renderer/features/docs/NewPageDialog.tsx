@@ -28,18 +28,18 @@ export function NewPageDialog({ parent: initialParent, onClose }: { parent: stri
   return (
     <Modal title={isSubPage ? 'New sub-page' : 'New page'} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <label className="field"><span>Title</span><input className="input" autoFocus value={title} placeholder="e.g. Queue decision" onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="field">
-          <span>Inside</span>
-          <select className="input" value={parent} onChange={(e) => setParent(e.target.value)}>
+        <label className="sp-field"><span className="sp-field__label">Title</span><input className="sp-input" autoFocus value={title} placeholder="e.g. Queue decision" onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="sp-field">
+          <span className="sp-field__label">Inside</span>
+          <select className="sp-input" value={parent} onChange={(e) => setParent(e.target.value)}>
             <option value="">Top level (no collection)</option>
             {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
-        {error && <p className="error-text">{error}</p>}
+        {error && <p className="sp-field__error">{error}</p>}
         <DialogActions>
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!title.trim()}>Create page</button>
+          <button type="button" className="sp-btn sp-btn--secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" className="sp-btn sp-btn--primary" disabled={!title.trim()}>Create page</button>
         </DialogActions>
       </form>
     </Modal>

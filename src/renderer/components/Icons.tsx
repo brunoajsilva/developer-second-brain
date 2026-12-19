@@ -1,4 +1,4 @@
-// One place for every icon, so the set stays consistent (lucide, 1.75 stroke).
+// One place for every icon, so the set stays consistent (lucide; base.css sets the 1.7 stroke).
 export {
   ArrowLeft as BackIcon,
   ArrowRight as ForwardIcon,
@@ -33,6 +33,9 @@ export {
   Settings2 as SettingsIcon,
   Sparkles as SparkIcon,
   Sun as TodayIcon,
+  ArrowUpRight as OpenIcon,
+  Minus as FlatIcon,
+  TrendingDown as DownIcon,
   Tag as TagIcon,
   Trash2 as TrashIcon,
   User as UserIcon,
@@ -41,6 +44,8 @@ export {
   Zap as CaptureIcon,
   Calendar as CalendarIcon,
   BookOpen as ReadIcon,
+  Eye as ShowIcon,
+  EyeOff as HideIcon,
   GripVertical as GripIcon,
   Binary as Base64Icon,
   Wrench as ToolsIcon,
@@ -53,6 +58,9 @@ export {
   Film as VideoIcon,
   Type as FontIcon,
   Braces as JsonIcon,
+  PenTool as SvgIcon,
+  CodeXml as HtmlIcon,
+  ArrowLeftRight as Base64TextIcon,
   FileCode as CodeIcon,
   FileArchive as ArchiveIcon,
   FileQuestionMark as UnknownFileIcon,

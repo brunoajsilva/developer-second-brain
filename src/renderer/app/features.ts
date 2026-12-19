@@ -3,7 +3,7 @@ import { TOOLS } from '../features/tools/registry';
 import type { View } from './navigation';
 
 /**
- * What can be turned on or off per vault, grouped like the sidebar.
+ * What can be turned on or off per vault, grouped like the sidebar's rail (AREA_GROUPS).
  * Ids are stored in each vault's _vault.md (hiddenFeatures), so never rename one.
  * Today is not listed: it is always shown.
  */
@@ -18,7 +18,6 @@ export interface Feature {
 }
 
 export interface FeatureGroup {
-  /** Same title as the sidebar group. */
   title: string;
   features: Feature[];
 }
@@ -29,25 +28,23 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
   {
     title: 'Team',
     features: [
-      { id: 'people', name: 'People', description: '1:1s, feedback and reviews for each person.' },
-      { id: 'time-off', name: 'Time off', description: 'Vacation, sick days and who is out this week.' }
+      { id: 'people', name: 'People Follow-up', description: '1:1s, feedback and reviews for each person.' },
+      { id: 'time-off', name: 'Calendar', description: 'Vacation, sick days and who is out this week.' }
     ]
   },
   {
-    title: 'Boards',
-    features: [{ id: 'boards', name: 'Boards and cards', description: 'Kanban boards, your cards on Today, and quick capture.' }]
-  },
-  {
-    title: 'Docs',
-    features: [{ id: 'docs', name: 'Docs', description: 'Collections and pages written in Markdown.' }]
-  },
-  {
-    title: 'Access',
-    features: [{ id: 'passwords', name: 'Passwords', description: 'Shared logins for the team, encrypted with a master password.' }]
+    title: 'Documentation',
+    features: [
+      { id: 'docs', name: 'Docs', description: 'Collections and pages written in Markdown.' },
+      { id: 'boards', name: 'Boards and cards', description: 'Kanban boards, your cards on Today, and quick capture.' }
+    ]
   },
   {
     title: 'Tools',
-    features: TOOLS.map((t) => ({ id: toolFeature(t.id), name: t.name, description: t.description, icon: t.icon }))
+    features: [
+      { id: 'passwords', name: 'Passwords', description: 'Shared logins for the team, kept as plain text in the vault (not encrypted).' },
+      ...TOOLS.map((t): Feature => ({ id: toolFeature(t.id), name: t.name, description: t.description, icon: t.icon }))
+    ]
   }
 ];
 

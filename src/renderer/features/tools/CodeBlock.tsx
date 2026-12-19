@@ -21,7 +21,7 @@ export function CodeBlock({ code, title, language = 'json', className }: { code:
       {title && (
         <div className="code-block-bar">
           <span>{title}</span>
-          <button className="icon-btn tiny" aria-label={`Copy ${title}`} title="Copy" onClick={() => void navigator.clipboard.writeText(code).then(() => toast(`${title} copied`))}><CopyIcon size={13} /></button>
+          <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label={`Copy ${title}`} title="Copy" onClick={() => void navigator.clipboard.writeText(code).then(() => toast(`${title} copied`))}><CopyIcon size={13} /></button>
         </div>
       )}
       {html !== null ? <pre dangerouslySetInnerHTML={{ __html: html }} /> : <pre>{code}</pre>}

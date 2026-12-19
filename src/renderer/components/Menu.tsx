@@ -69,20 +69,25 @@ export function Menu({ anchor, entries, onClose, minWidth = 220 }: {
     };
   });
 
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => { if (document.activeElement === document.body) opener?.focus?.({ preventScroll: true }); };
+  }, []);
+
   const origin = `${anchor.align === 'end' ? 'right' : 'left'} ${anchor.side === 'above' ? 'bottom' : 'top'}`;
   return createPortal(
-    <motion.div ref={ref} className="menu" role="menu" style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, minWidth, transformOrigin: origin }}
+    <motion.div ref={ref} className="sp-menu menu" role="menu" style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, minWidth, transformOrigin: origin }}
       variants={popover} initial="hidden" animate="shown" exit="hidden" transition={spring}>
       {entries.map((e, i) => {
-        if ('separator' in e) return <div key={i} className="menu-sep" />;
-        if ('heading' in e) return <div key={i} className="menu-heading">{e.heading}</div>;
+        if ('separator' in e) return <div key={i} className="sp-menu__sep" role="separator" />;
+        if ('heading' in e) return <div key={i} className="sp-label menu-heading">{e.heading}</div>;
         if ('custom' in e) return <div key={i} className="menu-custom">{e.custom}</div>;
         return (
-          <button key={i} role="menuitem" className={'menu-item' + (e.danger ? ' danger' : '') + (i === active ? ' active' : '')}
+          <button key={i} role="menuitem" className={'sp-menu__item' + (e.danger ? ' sp-menu__item--danger' : '') + (i === active ? ' active' : '')}
             onMouseEnter={() => setActive(i)} onClick={() => { onClose(); e.onSelect(); }}>
             {e.icon && <span className="menu-icon">{e.icon}</span>}
             <span className="grow">{e.label}</span>
-            {e.hint && <kbd>{e.hint}</kbd>}
+            {e.hint && <kbd className="sp-kbd">{e.hint}</kbd>}
           </button>
         );
       })}

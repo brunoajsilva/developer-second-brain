@@ -1,0 +1,43 @@
+/*
+ * What this app adds to the Sereno Painel tokens. Colours, radii and type come from sereno-painel.css, except the extra column tones below.
+ *
+ * Tones by subject, the same on every screen:
+ *   sky   time off and calendar (vacation)     sage  people, finished work (leave)
+ *   sand  waiting and public holidays (other)  clay  sick leave, code       plum  docs and training
+ */
+:root {
+  color-scheme: light dark;
+  /* the fonts are bundled, so the app works offline */
+  --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* layout sizes the design system has no token for */
+  --topbar: 56px;
+  --window-buttons: 84px; /* room for the macOS window buttons */
+  --frame: var(--space-3);
+  --gutter: var(--space-6);
+  --side-column: 320px;
+  /* backdrops to check a drawing against: the same in both themes */
+  --canvas-light: #ffffff;
+  --canvas-dark: #141414;
+  --person-col: 200px;
+  --measure: 720px;
+  --dialog-sm: 420px;
+  --dialog-md: 520px;
+  --dialog-lg: 820px;
+  --dialog-xl: 1100px;
+
+  --holiday: repeating-linear-gradient(135deg, var(--sand-bg) 0 4px, var(--surface) 4px 8px);
+  --selected-ring: inset 0 0 0 2px var(--ink);
+
+  /* five more tones, for board columns only: the design system has five and they already mean a subject.
+     Same parts as there: background, rail, strong, ink */
+  --teal-bg: light-dark(#d7ecee, #12282b); --teal-rail: light-dark(#a3cfd4, #29545b); --teal-strong: light-dark(#1f6670, #7cc4cd); --teal-ink: light-dark(#143f46, #c9e7eb);
+  --lilac-bg: light-dark(#e6daf7, #2a1d42); --lilac-rail: light-dark(#c3a8ec, #533c82); --lilac-strong: light-dark(#553a8c, #b9a2ec); --lilac-ink: light-dark(#3a2666, #e1d7f8);
+  --rose-bg: light-dark(#f9dcdf, #381a1e); --rose-rail: light-dark(#eeaab0, #7a343d); --rose-strong: light-dark(#93303b, #ee9aa3); --rose-ink: light-dark(#631d26, #f8d0d4);
+  --lime-bg: light-dark(#e9eecb, #23280e); --lime-rail: light-dark(#c9d489, #525e1f); --lime-strong: light-dark(#59661a, #c0cc70); --lime-ink: light-dark(#3a430f, #e6ecc0);
+  --stone-bg: light-dark(#e1dfd9, #2f2e2a); --stone-rail: light-dark(#bfbbb2, #55534c); --stone-strong: light-dark(#55524b, #b5b1a7); --stone-ink: light-dark(#35332e, #e3e0d8);
+}
+[data-theme='claro'] { color-scheme: light; }
+[data-theme='escuro'] { color-scheme: dark; }
+@media (max-width: 719px) { :root { --gutter: var(--space-4); --frame: var(--space-2); --person-col: 128px; } }

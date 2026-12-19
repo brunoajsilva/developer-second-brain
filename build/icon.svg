@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="116" fill="#14161B"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#3A3F4B" stroke-width="20"/>
-  <circle cx="256" cy="256" r="74" fill="#2D4BF0"/>
-  <circle cx="362" cy="150" r="30" fill="#E6FF7A"/>
+  <defs><radialGradient id="sage" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="430"><stop offset="0" stop-color="#BBDCCD"/><stop offset="1" stop-color="#BBDCCD" stop-opacity="0"/></radialGradient><radialGradient id="sand" gradientUnits="userSpaceOnUse" cx="512" cy="0" r="400"><stop offset="0" stop-color="#F8DFAE"/><stop offset="1" stop-color="#F8DFAE" stop-opacity="0"/></radialGradient><radialGradient id="sky" gradientUnits="userSpaceOnUse" cx="0" cy="400" r="380"><stop offset="0" stop-color="#C9D0F2"/><stop offset="1" stop-color="#C9D0F2" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1B1B1A" flood-opacity="0.16"/></filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#1B1B1A" flood-opacity="0.24"/><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B1B1A" flood-opacity="0.10"/></filter>
+  </defs>
+  <g transform="translate(36 36) scale(0.859375)"><rect width="512" height="512" rx="116" fill="#F3F2EF" filter="url(#drop)"/><rect width="512" height="512" rx="116" fill="#F3F2EF"/><rect width="512" height="512" rx="116" fill="url(#sage)"/><rect width="512" height="512" rx="116" fill="url(#sand)"/><rect width="512" height="512" rx="116" fill="url(#sky)"/><rect x="2" y="2" width="508" height="508" rx="114" fill="none" stroke="#FFFFFF" stroke-width="4"/><circle cx="256" cy="256" r="150" fill="none" stroke="#FFFFFF" stroke-width="26" filter="url(#soft)"/><circle cx="256" cy="256" r="78" fill="#FFFFFF" filter="url(#soft)"/><circle cx="362" cy="150" r="34" fill="#E5683C" filter="url(#soft)"/></g>
 </svg>
