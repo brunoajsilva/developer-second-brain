@@ -128,14 +128,18 @@
   },
   "overrides": {
     "app-builder-lib": {
-      "minimatch": "^11.0.9"
+      "minimatch": "^11.0.9",
+      "semver": "^7.8.6"
     },
     "@electron/universal": {
       "minimatch": "^11.0.9"
     },
     "tar": "^8.1.3",
     "@electron/asar": "^4.3.4",
-    "rimraf": "^6.1.4"
+    "rimraf": "^6.1.4",
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
