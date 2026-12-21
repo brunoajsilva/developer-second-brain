@@ -272,3 +272,14 @@ export interface UpdateStatus {
   checkedAt?: number;
   message?: string;
 }
+
+export type WorkspaceItemKind = 'collections' | 'boards' | 'passwords';
+
+/** A named group of collections, boards and logins inside a vault (_workspaces.md). */
+export interface WorkspaceGroup {
+  id: string;
+  name: string;
+  collections: string[];
+  boards: string[];
+  passwords: string[];
+}

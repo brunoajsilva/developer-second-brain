@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { Settings, VaultInfo } from '../../shared/types';
+import type { Settings, VaultInfo, WorkspaceItemKind } from '../../shared/types';
+import type { WorkspaceScope } from '../features/workspaces/useWorkspaceScope';
 import type { VaultData } from './useVaultData';
 import type { View } from './navigation';
 import type { FeatureCheck } from './features';
@@ -26,6 +27,12 @@ export interface Workspace {
   collectionOf: (path: string) => string;
   /** [collection, page count] in the manual order; '' holds the loose pages. */
   collections: [string, number][];
+  /** The workspaces of the vault and which one is being looked at. */
+  scope: WorkspaceScope;
+  /** Selects a workspace and, if what is on screen is not in it, opens something that is. */
+  switchWorkspace: (id: string) => void;
+  /** Puts something just created in the selected workspace (does nothing under All). */
+  addToWorkspace: (kind: WorkspaceItemKind, ref: string) => Promise<void>;
   /** Open (not done) cards per board id. */
   openCountByBoard: Map<string, number>;
   /** Whether a feature is shown in this vault (Settings › features). */
@@ -36,6 +43,9 @@ export interface Workspace {
   dialogs: {
     newBoard: () => void;
     newCollection: () => void;
+    /** New workspace, or rename/delete the one with this id. */
+    workspace: (id?: string) => void;
+    moveToWorkspace: (kind: WorkspaceItemKind, ref: string, title: string) => void;
     setName: () => void;
     team: () => void;
     settings: () => void;

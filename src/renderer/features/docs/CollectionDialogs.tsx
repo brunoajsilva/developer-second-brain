@@ -5,7 +5,7 @@ import { useWorkspace } from '../../app/workspace';
 import { joinPath, parentOptions, toFileName } from './doc-paths';
 
 export function NewCollectionDialog({ onClose }: { onClose: () => void }) {
-  const { vault, reload, go } = useWorkspace();
+  const { vault, reload, go, addToWorkspace } = useWorkspace();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const create = async () => {
@@ -14,6 +14,7 @@ export function NewCollectionDialog({ onClose }: { onClose: () => void }) {
     const path = `${toFileName(clean)}/Overview.md`;
     try {
       await api.createDoc(vault.id, path, `# ${clean}\n\nWhat this collection is about. Add pages with the + button in the page list.\n`);
+      await addToWorkspace('collections', toFileName(clean));
       reload();
       onClose();
       go({ kind: 'docs', collection: toFileName(clean), path });
@@ -37,7 +38,7 @@ export function NewCollectionDialog({ onClose }: { onClose: () => void }) {
 
 /** Rename or delete a collection; for loose pages ('' collection), move them all into a new collection. */
 export function EditCollectionDialog({ collection, onClose }: { collection: string; onClose: () => void }) {
-  const { vault, data, reload, go, leaveDeleted } = useWorkspace();
+  const { vault, data, reload, go, leaveDeleted, addToWorkspace } = useWorkspace();
   const [name, setName] = useState(collection || 'General');
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -56,6 +57,7 @@ export function EditCollectionDialog({ collection, onClose }: { collection: stri
           await api.moveDoc(vault.id, d.path, `${target}/${d.path}`);
           if ((data?.docFolders ?? []).includes(key)) await api.renameDocFolder(vault.id, key, `${target}/${key}`);
         }
+        await addToWorkspace('collections', target);
         go({ kind: 'docs', collection: target, path: null });
       }
       reload();

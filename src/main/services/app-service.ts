@@ -18,6 +18,7 @@ import { createReview, deleteFeedback, deleteOneOnOne, deleteReview, readReview,
 import { pathExists, readTextFile } from '../../core/fs/file-store';
 import { deleteEntry, generatePassword, listEntries, readEntry, saveEntry } from '../../core/passwords/passwords';
 import { ValidationError, resolveInside } from '../../core/fs/paths';
+import { assignToWorkspace, deleteWorkspace, listWorkspaces, retargetWorkspaceItem, saveWorkspace } from '../../core/workspaces/workspaces';
 import { VaultWatcher } from './vault-watcher';
 import { errorToIpcResult } from './to-ipc-result';
 
@@ -179,9 +180,18 @@ export class AppService {
       this.host.revealInFolder(segments.length ? path.resolve(root, ...segments) : root);
     },
 
+    listWorkspaces: async (id) => listWorkspaces(await this.vaultRoot(id)),
+    saveWorkspace: async (id, workspace) => saveWorkspace(await this.vaultRoot(id), workspace),
+    deleteWorkspace: async (id, workspaceId) => deleteWorkspace(await this.vaultRoot(id), workspaceId),
+    assignToWorkspace: async (id, kind, ref, workspaceId) => assignToWorkspace(await this.vaultRoot(id), kind, ref, workspaceId),
+
     listBoards: async (id) => listBoards(await this.vaultRoot(id)),
     saveBoard: async (id, board) => saveBoard(await this.vaultRoot(id), board),
-    deleteBoard: async (id, boardId) => deleteBoard(await this.vaultRoot(id), boardId),
+    deleteBoard: async (id, boardId) => {
+      const root = await this.vaultRoot(id);
+      await deleteBoard(root, boardId);
+      await retargetWorkspaceItem(root, 'boards', boardId, null);
+    },
     listCards: async (id, boardId) => listCards(await this.vaultRoot(id), boardId),
     listAllCards: async (id) => listAllCards(await this.vaultRoot(id)),
     saveCard: async (id, card, hash) => saveCard(await this.vaultRoot(id), card, hash, (await this.currentUser()) || 'Unnamed'),
@@ -196,8 +206,17 @@ export class AppService {
     moveDoc: async (id, from, to) => moveDoc(await this.vaultRoot(id), from, to),
     listDocFolders: async (id) => listDocFolders(await this.vaultRoot(id)),
     createDocFolder: async (id, p) => createDocFolder(await this.vaultRoot(id), p),
-    renameDocFolder: async (id, from, to) => renameDocFolder(await this.vaultRoot(id), from, to),
-    deleteDocFolder: async (id, p) => deleteDocFolder(await this.vaultRoot(id), p),
+    renameDocFolder: async (id, from, to) => {
+      const root = await this.vaultRoot(id);
+      await renameDocFolder(root, from, to);
+      // only top-level folders are collections; one moved inside another stops being one
+      if (!from.includes('/')) await retargetWorkspaceItem(root, 'collections', from, to.includes('/') ? null : to.trim());
+    },
+    deleteDocFolder: async (id, p) => {
+      const root = await this.vaultRoot(id);
+      await deleteDocFolder(root, p);
+      await retargetWorkspaceItem(root, 'collections', p, null);
+    },
     saveAttachment: async (id, docPath, ext, bytes) => saveAttachment(await this.vaultRoot(id), docPath, ext, bytes),
     listDocOrders: async (id) => listDocOrders(await this.vaultRoot(id)),
     setDocOrder: async (id, folder, names) => setDocOrder(await this.vaultRoot(id), folder, names),
@@ -228,7 +247,11 @@ export class AppService {
       this.host.copyText(field === 'username' ? entry.username : entry.password, CLIPBOARD_CLEAR_MS);
     },
     savePassword: async (id, input, hash) => saveEntry(await this.vaultRoot(id), input, hash, (await this.currentUser()) || 'Unnamed'),
-    deletePassword: async (id, entryId) => deleteEntry(await this.vaultRoot(id), entryId),
+    deletePassword: async (id, entryId) => {
+      const root = await this.vaultRoot(id);
+      await deleteEntry(root, entryId);
+      await retargetWorkspaceItem(root, 'passwords', entryId, null);
+    },
     generatePassword: async (length) => generatePassword(length),
 
     search: async (query, vaultIds) => {

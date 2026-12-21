@@ -2,6 +2,8 @@
 
 export const VAULT_FILE = '_vault.md';
 export const TEAM_FILE = '_team.md';
+/** Which collections, boards and logins each workspace holds. */
+export const WORKSPACES_FILE = '_workspaces.md';
 export const DOCS_DIR = 'Docs';
 export const BOARDS_DIR = 'Boards';
 export const BOARD_FILE = '_board.md';

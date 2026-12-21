@@ -1,5 +1,5 @@
 import type {
-  Backlink, Board, Card, CardInput, Column, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, PasswordEntry, PasswordInput, SearchResult, Settings, Theme, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo
+  Backlink, Board, Card, CardInput, Column, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, PasswordEntry, PasswordInput, SearchResult, Settings, Theme, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo, WorkspaceGroup, WorkspaceItemKind
 } from './types';
 
 /**
@@ -32,6 +32,14 @@ export interface Api {
   removeVault(vaultId: string): Promise<void>;
   locateVault(vaultId: string, folder: string): Promise<VaultInfo>;
   revealInFolder(vaultId: string, relativePath: string): Promise<void>;
+
+  // workspaces (groups of collections, boards and logins; _workspaces.md)
+  listWorkspaces(vaultId: string): Promise<WorkspaceGroup[]>;
+  /** Creates (no id) or renames a workspace. Returns its id. */
+  saveWorkspace(vaultId: string, workspace: { id?: string; name: string }): Promise<string>;
+  deleteWorkspace(vaultId: string, workspaceId: string): Promise<void>;
+  /** Puts an item in a workspace ('' = in none). */
+  assignToWorkspace(vaultId: string, kind: WorkspaceItemKind, ref: string, workspaceId: string): Promise<void>;
 
   // boards and cards
   listBoards(vaultId: string): Promise<Board[]>;

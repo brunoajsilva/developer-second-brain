@@ -10,7 +10,7 @@ import { COLUMN_TONES } from '../../lib/tone';
 import type { Board, Column, ColumnTone } from '../../../shared/types';
 
 export function NewBoardDialog({ onClose }: { onClose: () => void }) {
-  const { vault, reload, go } = useWorkspace();
+  const { vault, reload, go, addToWorkspace } = useWorkspace();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const create = async () => {
@@ -19,6 +19,7 @@ export function NewBoardDialog({ onClose }: { onClose: () => void }) {
         name: name.trim(),
         columns: [{ id: 'todo', name: 'To do' }, { id: 'in-progress', name: 'In progress' }, { id: 'done', name: 'Done', done: true }]
       });
+      await addToWorkspace('boards', board.id);
       reload();
       onClose();
       go({ kind: 'board', boardId: board.id });

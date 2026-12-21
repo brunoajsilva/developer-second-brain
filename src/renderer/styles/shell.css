@@ -117,3 +117,5 @@
       /* the page title right below already says where you are */
   .crumb { display: none; }
 }
+
+.workspace-switch { justify-content: space-between; flex: none; margin: 0 4px 8px; min-width: 0; }

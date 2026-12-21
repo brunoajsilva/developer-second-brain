@@ -7,6 +7,7 @@ For what the app does, see the [README](../README.md).
 My Vault/
 ├── _vault.md            id and name of the vault
 ├── _team.md             people who can be assigned to cards
+├── _workspaces.md       which collections, boards and logins each workspace holds
 ├── Docs/                pages; "Page.md" keeps its sub-pages in "Page/"
 │   └── Architecture/_attachments/   images pasted into pages
 ├── Boards/<board-id>/   _board.md (name + columns, with their colours) and one .md per card

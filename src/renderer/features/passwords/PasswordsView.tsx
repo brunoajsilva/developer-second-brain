@@ -18,7 +18,7 @@ type Dialog = { kind: 'edit'; entry: PasswordEntry | null } | { kind: 'delete'; 
 
 /** Shared logins of the open vault: anyone who opens the vault can see and edit them. */
 export function PasswordsView() {
-  const { vault, tick } = useWorkspace();
+  const { vault, tick, scope, dialogs, reload } = useWorkspace();
   const toast = useToast();
   const [data, setData] = useState<PasswordEntry[] | null>(null);
   const [query, setQuery] = useState('');
@@ -37,9 +37,10 @@ export function PasswordsView() {
 
   const entries = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const all = data ?? [];
+    const all = (data ?? []).filter((e) => scope.has('passwords', e.id));
     return q ? all.filter((e) => [e.title, e.username, e.url, e.notes].some((f) => f.toLowerCase().includes(q))) : all;
-  }, [data, query]);
+  }, [data, query, scope]);
+  const hiddenByScope = !!data?.length && !data.some((e) => scope.has('passwords', e.id));
   const current = entries.find((e) => e.id === selected) ?? entries[0] ?? null;
 
   const copy = (entry: PasswordEntry, field: 'password' | 'username') =>
@@ -55,7 +56,8 @@ export function PasswordsView() {
         </label>
         <nav className="panel-list" aria-label="Logins">
           {data && !data.length && <p className="empty-line">No logins yet.</p>}
-          {data && data.length > 0 && !entries.length && <p className="empty-line">Nothing matches “{query}”.</p>}
+          {hiddenByScope && <p className="empty-line">No logins in this workspace.</p>}
+          {data && data.length > 0 && !hiddenByScope && !entries.length && <p className="empty-line">Nothing matches “{query}”.</p>}
           {entries.map((e) => (
             <div key={e.id} className={'sp-navitem' + (current?.id === e.id ? ' is-current' : '')}>
               <button className="sp-navitem__link" aria-current={current?.id === e.id ? 'page' : undefined} onClick={() => { setSelected(e.id); setRevealed(null); }}>
@@ -80,6 +82,7 @@ export function PasswordsView() {
                       <span className="faint small">Changed {current.updated ? timeAgo(Date.parse(current.updated)) : ''}{current.updatedBy ? ` by ${current.updatedBy}` : ''}</span>
                     </div>
                     <button className="sp-btn sp-btn--secondary sp-btn--sm" onClick={() => setDialog({ kind: 'edit', entry: current })}><EditIcon size={14} />Edit</button>
+                    {scope.groups.length > 0 && <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => dialogs.moveToWorkspace('passwords', current.id, current.title)}>Move to workspace…</button>}
                     <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label="Delete" title="Delete" onClick={() => setDialog({ kind: 'delete', entry: current })}><TrashIcon size={16} /></button>
                   </header>
                   <dl className="sp-card sp-card--flush pw-fields">
@@ -95,7 +98,7 @@ export function PasswordsView() {
                 </article>
               </motion.div>
             : <motion.div key="#empty" className="empty-fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <EmptyState icon={<KeyIcon size={24} />} title={data?.length ? 'Nothing matches the filter' : 'No logins yet'} text="Logins the team shares: databases, dashboards, test accounts…"
+                <EmptyState icon={<KeyIcon size={24} />} title={hiddenByScope ? 'No logins in this workspace' : data?.length ? 'Nothing matches the filter' : 'No logins yet'} text="Logins the team shares: databases, dashboards, test accounts…"
                   action={<button className="sp-btn sp-btn--primary" onClick={() => setDialog({ kind: 'edit', entry: null })}><PlusIcon size={16} />New login</button>} />
               </motion.div>}
         </AnimatePresence>
@@ -103,7 +106,7 @@ export function PasswordsView() {
 
       <AnimatePresence>
         {dialog?.kind === 'edit' && <EntryDialog key="edit" entry={dialog.entry} onClose={() => setDialog(null)}
-          onSaved={(e) => { setDialog(null); setSelected(e.id); setQuery(''); void load(); }} />}
+          onSaved={(e) => { setDialog(null); setSelected(e.id); setQuery(''); reload(); void load(); }} />}
         {dialog?.kind === 'delete' && <ConfirmDialog key="delete" title={`Delete “${dialog.entry.title}”?`} danger confirmLabel="Delete"
           message="It moves to the vault's .trash folder, where you can recover it." onConfirm={() => void remove(dialog.entry)} onClose={() => setDialog(null)} />}
       </AnimatePresence>
@@ -137,7 +140,7 @@ const safeUrl = (url: string) => {
 const hostOf = (url: string) => { try { return new URL(safeUrl(url) ?? '').host; } catch { return ''; } };
 
 function EntryDialog({ entry, onClose, onSaved }: { entry: PasswordEntry | null; onClose: () => void; onSaved: (e: PasswordEntry) => void }) {
-  const { vault } = useWorkspace();
+  const { vault, addToWorkspace } = useWorkspace();
   const [form, setForm] = useState({ title: entry?.title ?? '', username: entry?.username ?? '', password: entry?.password ?? '', url: entry?.url ?? '', notes: entry?.notes ?? '' });
   const [show, setShow] = useState(!entry);
   const [error, setError] = useState('');
@@ -145,7 +148,9 @@ function EntryDialog({ entry, onClose, onSaved }: { entry: PasswordEntry | null;
   const generate = () => api.generatePassword(20).then((password) => { setForm((f) => ({ ...f, password })); setShow(true); });
   const save = async () => {
     try {
-      onSaved(await api.savePassword(vault.id, { id: entry?.id, ...form }, entry?.hash ?? null));
+      const saved = await api.savePassword(vault.id, { id: entry?.id, ...form }, entry?.hash ?? null);
+      if (!entry) await addToWorkspace('passwords', saved.id);
+      onSaved(saved);
     } catch (e) {
       setError(isConflict(e) ? 'Someone changed this login meanwhile. Close this window to see their version, then edit again.' : errorMessage(e));
     }

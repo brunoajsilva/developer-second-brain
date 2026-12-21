@@ -28,6 +28,10 @@ Your content is kept as plain Markdown files in folders you choose. There are no
 
 ![Search results for pages and cards](docs/screenshots/search.png)
 
+## Split it into workspaces
+
+**Workspaces** group collections, boards and logins, for example by product or team. Pick one at the top of the Docs, Boards or Passwords panel, or see everything. Nothing moves on disk: the grouping is a list in `_workspaces.md`, shared with the vault. A workspace does not limit who can see what is in it.
+
 ## Look after the team
 
 **Calendar** shows who is away, alongside Portuguese public holidays. Drag across days to book, drag a bar to move it, and keep track of vacation days by month, timeline or year.

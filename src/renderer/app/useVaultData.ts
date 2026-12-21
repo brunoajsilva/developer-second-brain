@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { api } from '../lib/api';
 import { useLoader } from '../lib/hooks';
 import { sortByOrder } from '../features/docs/doc-paths';
-import type { Board, Card, ConflictCopy, DocSummary, TimeOffPerson } from '../../shared/types';
+import type { Board, Card, ConflictCopy, DocSummary, TimeOffPerson, WorkspaceGroup } from '../../shared/types';
 
 export interface VaultData {
   boards: Board[];
@@ -14,6 +14,7 @@ export interface VaultData {
   timeOff: TimeOffPerson[];
   /** Manual order of Docs folders ('' = collections and loose pages). */
   docOrders: Record<string, string[]>;
+  workspaces: WorkspaceGroup[];
   /** Parts that could not be loaded, with the reason. Everything else still shows. */
   failures: string[];
 }
@@ -29,12 +30,13 @@ export function useVaultData(vaultId: string | null, tick: number) {
     // each part loads on its own, so one failing call never empties the whole screen
     const failures: string[] = [];
     const safe = <T,>(what: string, p: Promise<T>, fallback: T) => p.catch((e: unknown) => { failures.push(`${what}: ${e instanceof Error ? e.message : String(e)}`); return fallback; });
-    const [boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders] = await Promise.all([
+    const [boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders, workspaces] = await Promise.all([
       safe('boards', api.listBoards(vaultId), []), safe('cards', api.listAllCards(vaultId), []), safe('pages', api.listDocs(vaultId), []),
       safe('team', api.listPeople(vaultId), []), safe('sync conflicts', api.listConflicts(vaultId), []), safe('folders', api.listDocFolders(vaultId), []),
-      safe('time off', api.listTimeOff(vaultId), []), safe('page order', api.listDocOrders(vaultId), {} as Record<string, string[]>)
+      safe('time off', api.listTimeOff(vaultId), []), safe('page order', api.listDocOrders(vaultId), {} as Record<string, string[]>),
+      safe('workspaces', api.listWorkspaces(vaultId), [])
     ]);
-    return { boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders, failures };
+    return { boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders, workspaces, failures };
   }, [vaultId, tick]);
   const data = loader.data;
 

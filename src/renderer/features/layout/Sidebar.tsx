@@ -18,6 +18,8 @@ import { AREA_GROUPS, areaOf, hasPanel, type Area } from '../../app/areas';
 import { useToast } from '../../components/Toast';
 import { describeCheck, useUpdateStatus } from '../updates/useUpdateStatus';
 import type { View } from '../../app/navigation';
+import type { Board } from '../../../shared/types';
+import { WorkspaceSwitcher } from '../workspaces/WorkspaceSwitcher';
 import { mergeOrder, placeName } from '../docs/doc-paths';
 import { ContextPanelSlot, type PanelSlot } from './ContextPanel';
 
@@ -36,6 +38,7 @@ interface SidebarProps {
   onBoardSettings: (boardId: string) => void;
   openCountByBoard: Map<string, number>;
   collections: [string, number][];
+  boards: Board[];
 }
 
 type OpenMenu = { anchor: MenuAnchor & { align?: 'start' | 'end'; side?: 'below' | 'above' }; entries: MenuEntry[] };
@@ -132,9 +135,8 @@ function RailItem({ icon, label, current, news, onClick }: { icon: ReactNode; la
   );
 }
 
-function Panel({ area, view, onTogglePanel, onSlot, onEditCollection, onNewPage, onNewCard, onBoardSettings, openCountByBoard, collections, onMenu }: SidebarProps & { area: Area; onMenu: (menu: OpenMenu) => void }) {
-  const { data, go, dialogs, enabled } = useWorkspace();
-  const boards = data?.boards ?? [];
+function Panel({ area, view, onTogglePanel, onSlot, onEditCollection, onNewPage, onNewCard, onBoardSettings, openCountByBoard, collections, boards, onMenu }: SidebarProps & { area: Area; onMenu: (menu: OpenMenu) => void }) {
+  const { go, dialogs, enabled, scope } = useWorkspace();
   const head = (title: string, text: string, add?: { label: string; run: () => void }) => (
     <header className="sp-navpanel__head">
       <div><h2 className="sp-navpanel__title">{title}</h2><p className="sp-navpanel__desc">{text}</p></div>
@@ -156,7 +158,7 @@ function Panel({ area, view, onTogglePanel, onSlot, onEditCollection, onNewPage,
       </div>
     );
   }
-  if (area === 'passwords') return <div className="sp-navpanel">{head('Passwords', 'Shared with this vault')}<ContextPanelSlot key="passwords" id="passwords" onSlot={onSlot} /></div>;
+  if (area === 'passwords') return <div className="sp-navpanel">{head('Passwords', 'Shared with this vault')}<WorkspaceSwitcher /><ContextPanelSlot key="passwords" id="passwords" onSlot={onSlot} /></div>;
   if (area === 'tools') {
     const tools = TOOLS.filter((t) => enabled(toolFeature(t.id)));
     return (
@@ -177,6 +179,7 @@ function Panel({ area, view, onTogglePanel, onSlot, onEditCollection, onNewPage,
     return (
       <div className="sp-navpanel">
         {head('Boards', plural(boards.length, 'board'), { label: 'New board', run: dialogs.newBoard })}
+        <WorkspaceSwitcher />
         {boards.map((b) => {
           const open = openCountByBoard.get(b.id) ?? 0;
           return (
@@ -184,7 +187,8 @@ function Panel({ area, view, onTogglePanel, onSlot, onEditCollection, onNewPage,
               onClick={() => go({ kind: 'board', boardId: b.id })}
               onMenu={(anchor) => onMenu({ anchor, entries: [
                 { label: 'New card', icon: <PlusIcon size={16} />, onSelect: () => onNewCard(b.id) },
-                { label: 'Board settings', icon: <SettingsIcon size={16} />, onSelect: () => onBoardSettings(b.id) }
+                { label: 'Board settings', icon: <SettingsIcon size={16} />, onSelect: () => onBoardSettings(b.id) },
+                ...(scope.groups.length ? [{ label: 'Move to workspace…', icon: <SwitchIcon size={16} />, onSelect: () => dialogs.moveToWorkspace('boards', b.id, b.name) }] : [])
               ] })} />
           );
         })}
@@ -194,6 +198,7 @@ function Panel({ area, view, onTogglePanel, onSlot, onEditCollection, onNewPage,
   return (
     <div className="sp-navpanel">
       {head('Docs', plural(collections.filter(([c]) => c).length, 'collection'), { label: 'New collection', run: dialogs.newCollection })}
+      <WorkspaceSwitcher />
       <Collections view={view} collections={collections} onSlot={onSlot} onNewPage={onNewPage} onEditCollection={onEditCollection} onMenu={onMenu} />
     </div>
   );
@@ -222,7 +227,7 @@ function Reveal({ children }: { children: ReactNode }) {
 
 /** Collections of pages; the open one shows its page tree right below. Dragging reorders them, for the whole team (Docs/_order.md). */
 function Collections({ view, collections, onSlot, onNewPage, onEditCollection, onMenu }: Pick<SidebarProps, 'view' | 'collections' | 'onSlot' | 'onNewPage' | 'onEditCollection'> & { onMenu: (menu: OpenMenu) => void }) {
-  const { vault, data, go, reload } = useWorkspace();
+  const { vault, data, go, reload, scope, dialogs } = useWorkspace();
   const toast = useToast();
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<{ name: string; place: 'before' | 'after' } | null>(null);
@@ -262,7 +267,9 @@ function Collections({ view, collections, onSlot, onNewPage, onEditCollection, o
               onMenu={(anchor) => onMenu({ anchor, entries: [
                 { label: 'New page', icon: <PlusIcon size={16} />, onSelect: () => onNewPage(name) },
                 ...(name
-                  ? [{ label: 'Rename collection', icon: <EditIcon size={16} />, onSelect: () => onEditCollection(name) }, { separator: true } as const, { label: 'Delete collection…', icon: <TrashIcon size={16} />, danger: true, onSelect: () => onEditCollection(name) }]
+                  ? [{ label: 'Rename collection', icon: <EditIcon size={16} />, onSelect: () => onEditCollection(name) },
+                    ...(scope.groups.length ? [{ label: 'Move to workspace…', icon: <SwitchIcon size={16} />, onSelect: () => dialogs.moveToWorkspace('collections', name, name) }] : []),
+                    { separator: true } as const, { label: 'Delete collection…', icon: <TrashIcon size={16} />, danger: true, onSelect: () => onEditCollection(name) }]
                   : [{ label: 'Move into a collection…', icon: <CollectionIcon size={16} />, onSelect: () => onEditCollection('') }])
               ] })} />
             <AnimatePresence initial={false}>

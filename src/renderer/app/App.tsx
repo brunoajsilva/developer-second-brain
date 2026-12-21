@@ -5,7 +5,12 @@ import { useMediaQuery, useWindowKey } from '../lib/hooks';
 import { applyTheme } from '../lib/theme';
 import { ToastProvider, useToast } from '../components/Toast';
 import { view as viewMotion, ease } from '../components/motion';
-import type { Settings, VaultInfo } from '../../shared/types';
+import type { Settings, VaultInfo, WorkspaceItemKind } from '../../shared/types';
+import { useWorkspaceScope } from '../features/workspaces/useWorkspaceScope';
+import { inScope } from '../features/workspaces/scope';
+import { MoveToWorkspaceDialog, WorkspaceDialog } from '../features/workspaces/WorkspaceDialogs';
+import { EmptyState } from '../components/EmptyState';
+import { BoardIcon, CollectionIcon } from '../components/Icons';
 import { type View, screenKey, useNavigation } from './navigation';
 import { useVaultData } from './useVaultData';
 import { WorkspaceContext, useWorkspace, type Workspace } from './workspace';
@@ -93,6 +98,7 @@ function Root() {
 type Dialog =
   | { kind: 'new-board' } | { kind: 'new-collection' } | { kind: 'edit-collection'; collection: string } | { kind: 'name' }
   | { kind: 'link'; title: string; parent: string } | { kind: 'new-page'; parent: string } | { kind: 'capture'; boardId?: string }
+  | { kind: 'workspace'; id?: string } | { kind: 'move'; itemKind: WorkspaceItemKind; ref: string; title: string }
   | { kind: 'board-settings'; boardId: string } | { kind: 'settings'; tab?: SettingsTab };
 
 function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSettingsChanged }: {
@@ -113,6 +119,9 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
   const panelOpen = narrow ? overlayOpen : !collapsed;
   const { data, reload, openCountByBoard, collectionOf, collections } = useVaultData(vault.id, tick);
   const enabled = useMemo(() => featureCheck(vault.hiddenFeatures), [vault.hiddenFeatures]);
+  const scope = useWorkspaceScope(vault.id, data?.workspaces);
+  const shownCollections = useMemo(() => collections.filter(([name]) => scope.has('collections', name)), [collections, scope]);
+  const shownBoards = useMemo(() => (data?.boards ?? []).filter((b) => scope.has('boards', b.id)), [data, scope]);
   const failureKey = data?.failures.join('|') ?? '';
   useEffect(() => { if (failureKey) toast(`Could not load ${failureKey.split('|').join('; ')}`, 'error'); }, [failureKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -146,6 +155,34 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
   }, [narrow]);
   const viewKey = JSON.stringify(view);
   useEffect(() => setOverlayOpen(false), [viewKey, narrow]);
+
+  // search, links and Today can open something outside the selected workspace: show All then.
+  // Only when the screen changes, and only for what is already loaded (not for something just created).
+  useEffect(() => {
+    if (!scope.selected) return;
+    const hidden = view.kind === 'board'
+      ? !!data?.boards.some((b) => b.id === view.boardId) && !scope.has('boards', view.boardId)
+      : view.kind === 'docs' && (view.collection
+        ? collections.some(([c]) => c === view.collection) && !scope.has('collections', view.collection)
+        : !!view.path);
+    if (hidden) scope.select('');
+  }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const switchWorkspace = useCallback((id: string) => {
+    scope.select(id);
+    if (!id) return;
+    const has = (kind: WorkspaceItemKind, ref: string) => inScope(scope.groups, id, kind, ref);
+    if (view.kind === 'board' && !has('boards', view.boardId)) {
+      go({ kind: 'board', boardId: data?.boards.find((b) => has('boards', b.id))?.id ?? '' });
+    } else if (view.kind === 'docs' && !has('collections', view.collection)) {
+      const first = collections.find(([c]) => has('collections', c));
+      if (first) go({ kind: 'docs', collection: first[0], path: null });
+    }
+  }, [scope, view, data, collections, go]);
+
+  const addToWorkspace = useCallback(async (kind: WorkspaceItemKind, ref: string) => {
+    if (scope.selected) await api.assignToWorkspace(vault.id, kind, ref, scope.selected);
+  }, [scope.selected, vault.id]);
 
   // Window › Toggle side panel, in the macOS menu bar
   useEffect(() => window.bridge.onTogglePanel(() => { if (hasPanel(area)) togglePanel(); }), [area, togglePanel]);
@@ -191,32 +228,34 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
       return d.title.toLowerCase() === key || stem.toLowerCase() === key || stem.replace(/^.*\//, '').toLowerCase() === key;
     });
     if (doc) openDoc(doc.path);
-    else setDialog({ kind: 'link', title: t, parent: folderHint || (view.kind === 'docs' ? view.collection : '') || collections.find(([c]) => c)?.[0] || '' });
-  }, [data, openCard, openDoc, toast, view, collections]);
+    else setDialog({ kind: 'link', title: t, parent: folderHint || (view.kind === 'docs' ? view.collection : '') || shownCollections.find(([c]) => c)?.[0] || '' });
+  }, [data, openCard, openDoc, toast, view, shownCollections]);
 
   const leaveDeleted = useCallback((gone: { board: string } | { collection: string }) => {
     // the lists may still hold what was just deleted, so look for the neighbour around it
     const neighbour = (names: string[], name: string) => names[names.indexOf(name) + 1] ?? names[names.indexOf(name) - 1] ?? '';
     if ('board' in gone) {
-      if (view.kind === 'board' && view.boardId === gone.board) go({ kind: 'board', boardId: neighbour(data?.boards.map((b) => b.id) ?? [], gone.board) }, true);
+      if (view.kind === 'board' && view.boardId === gone.board) go({ kind: 'board', boardId: neighbour(shownBoards.map((b) => b.id), gone.board) }, true);
     } else if (view.kind === 'docs' && (view.collection === gone.collection || view.collection.startsWith(gone.collection + '/'))) {
-      go({ kind: 'docs', collection: neighbour(collections.map(([name]) => name), gone.collection), path: null }, true);
+      go({ kind: 'docs', collection: neighbour(shownCollections.map(([name]) => name), gone.collection), path: null }, true);
     }
-  }, [view, data, collections, go]);
+  }, [view, shownBoards, shownCollections, go]);
 
   const workspace: Workspace = useMemo(() => ({
     vault, vaults, settings, data, tick,
     reload: () => setTick((n) => n + 1),
     refreshSettings: onSettingsChanged,
-    go, openCard, openDoc, leaveDeleted, openLink, collectionOf, collections, openCountByBoard, enabled, panelSlot,
+    go, openCard, openDoc, leaveDeleted, openLink, collectionOf, collections, openCountByBoard, enabled, panelSlot, scope, switchWorkspace, addToWorkspace,
     dialogs: {
       newBoard: () => setDialog({ kind: 'new-board' }),
       newCollection: () => setDialog({ kind: 'new-collection' }),
+      workspace: (id) => setDialog({ kind: 'workspace', id }),
+      moveToWorkspace: (itemKind, ref, title) => setDialog({ kind: 'move', itemKind, ref, title }),
       setName: () => setDialog({ kind: 'name' }),
       team: () => setDialog({ kind: 'settings', tab: 'team' }),
       settings: () => setDialog({ kind: 'settings' })
     }
-  }), [vault, vaults, settings, data, tick, go, openCard, openDoc, leaveDeleted, openLink, collectionOf, collections, openCountByBoard, enabled, panelSlot]);
+  }), [vault, vaults, settings, data, tick, go, openCard, openDoc, leaveDeleted, openLink, collectionOf, collections, openCountByBoard, enabled, panelSlot, scope, switchWorkspace, addToWorkspace]);
 
   const currentBoard = view.kind === 'board' ? data?.boards.find((b) => b.id === view.boardId) : undefined;
 
@@ -237,11 +276,11 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
     if (next === area && hasPanel(next)) { togglePanel(); return; }
     const before = last.current[next];
     if (next === 'boards') {
-      const id = before?.kind === 'board' && data?.boards.some((b) => b.id === before.boardId) ? before.boardId : data?.boards[0]?.id ?? '';
+      const id = before?.kind === 'board' && shownBoards.some((b) => b.id === before.boardId) ? before.boardId : shownBoards[0]?.id ?? '';
       go({ kind: 'board', boardId: id });
     } else if (next === 'docs') {
-      const known = before?.kind === 'docs' && collections.some(([c]) => c === before.collection) && (!before.path || data?.docs.some((d) => d.path === before.path));
-      go(known ? before : { kind: 'docs', collection: collections[0]?.[0] ?? '', path: null });
+      const known = before?.kind === 'docs' && shownCollections.some(([c]) => c === before.collection) && (!before.path || data?.docs.some((d) => d.path === before.path));
+      go(known ? before : { kind: 'docs', collection: shownCollections[0]?.[0] ?? '', path: null });
     } else if (next === 'tools') {
       go(before?.kind === 'tool' && tools.some((t) => t.id === before.toolId) ? before : { kind: 'tool', toolId: tools[0].id });
     } else if (next === 'team') {
@@ -310,6 +349,10 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
   ];
 
   const closeDialog = () => setDialog(null);
+  const emptyScope = !scope.selected || !data ? null
+    : view.kind === 'board' && !shownBoards.length ? 'boards'
+    : view.kind === 'docs' && !shownCollections.length ? 'collections'
+    : null;
   return (
     <WorkspaceContext.Provider value={workspace}>
       <div className="shell">
@@ -317,7 +360,7 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
         <div className="titlebar-strip drag" aria-hidden="true" />
         <Sidebar view={view} areas={areas} panelOpen={panelOpen} onTogglePanel={togglePanel} onSlot={setPanelSlot} onArea={openArea} onSwitchVault={onSwitchVault} onOpenVault={onOpenVault}
           onEditCollection={(c) => setDialog({ kind: 'edit-collection', collection: c })} onNewPage={(parent) => setDialog({ kind: 'new-page', parent })} onNewCard={(boardId) => setDialog({ kind: 'capture', boardId })}
-          onBoardSettings={(boardId) => setDialog({ kind: 'board-settings', boardId })} openCountByBoard={openCountByBoard} collections={collections} />
+          onBoardSettings={(boardId) => setDialog({ kind: 'board-settings', boardId })} openCountByBoard={openCountByBoard} collections={shownCollections} boards={shownBoards} />
         <div className="main-column">
           <TopBar crumbs={crumbs} canGoBack={nav.canGoBack} canGoForward={nav.canGoForward} onBack={nav.back} onForward={nav.forward}
             onSearch={() => setPalette(true)} onShowPanel={hasPanel(area) && !panelOpen ? togglePanel : undefined} />
@@ -325,8 +368,15 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
             <AnimatePresence mode="wait" custom={nav.direction} initial={false}>
               <motion.div key={screenKey(view)} className="screen" custom={nav.direction} variants={viewMotion} initial="enter" animate="center" exit="exit" transition={ease}>
                 {view.kind === 'today' && <TodayView />}
-                {view.kind === 'board' && <BoardView boardId={view.boardId} cardId={view.cardId} onOpenSettings={() => setDialog({ kind: 'board-settings', boardId: view.boardId })} />}
-                {view.kind === 'docs' && <DocsView collection={view.collection} path={view.path} onNewPage={(parent) => setDialog({ kind: 'new-page', parent })} />}
+                {emptyScope && (
+                  <div className="empty-fill">
+                    <EmptyState icon={emptyScope === 'boards' ? <BoardIcon size={24} /> : <CollectionIcon size={24} />} title={`No ${emptyScope} in this workspace`}
+                      text="Create one here, or move an existing one with its ⋯ menu under All workspaces."
+                      action={<button className="sp-btn sp-btn--primary" onClick={() => setDialog({ kind: emptyScope === 'boards' ? 'new-board' : 'new-collection' })}>{emptyScope === 'boards' ? 'New board' : 'New collection'}</button>} />
+                  </div>
+                )}
+                {!emptyScope && view.kind === 'board' && <BoardView boardId={view.boardId} cardId={view.cardId} onOpenSettings={() => setDialog({ kind: 'board-settings', boardId: view.boardId })} />}
+                {!emptyScope && view.kind === 'docs' && <DocsView collection={view.collection} path={view.path} onNewPage={(parent) => setDialog({ kind: 'new-page', parent })} />}
                 {view.kind === 'conflicts' && <ConflictsView />}
                 {view.kind === 'time-off' && <TimeOffView />}
                 {view.kind === 'people' && <PeopleView person={view.person} meeting={view.meeting} review={view.review} tab={view.tab} />}
@@ -343,6 +393,8 @@ function OpenVault({ vault, vaults, settings, onOpenVault, onSwitchVault, onSett
         {dialog?.kind === 'new-board' && <NewBoardDialog key="nb" onClose={closeDialog} />}
         {dialog?.kind === 'new-collection' && <NewCollectionDialog key="nc" onClose={closeDialog} />}
         {dialog?.kind === 'edit-collection' && <EditCollectionDialog key="ec" collection={dialog.collection} onClose={closeDialog} />}
+        {dialog?.kind === 'workspace' && <WorkspaceDialog key="ws" id={dialog.id} onClose={closeDialog} />}
+        {dialog?.kind === 'move' && <MoveToWorkspaceDialog key="mv" kind={dialog.itemKind} itemRef={dialog.ref} title={dialog.title} onClose={closeDialog} />}
         {dialog?.kind === 'link' && <CreateLinkedPageDialog key="lk" title={dialog.title} parent={dialog.parent} onClose={closeDialog} />}
         {dialog?.kind === 'new-page' && <NewPageDialog key="np" parent={dialog.parent} onClose={closeDialog} />}
         {dialog?.kind === 'name' && <NameDialog key="nm" current={settings.userName} onClose={closeDialog} onSaved={() => { onSettingsChanged(); reload(); }} />}
