@@ -10,6 +10,7 @@ import { InContextPanel } from '../layout/ContextPanel';
 import { ease } from '../../components/motion';
 import { CopyIcon, EditIcon, ExternalIcon, KeyIcon, PlusIcon, HideIcon, ShowIcon, SearchIcon, SparkIcon, TrashIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
+import { WorkspaceTag } from '../workspaces/WorkspaceTag';
 import type { PasswordEntry } from '../../../shared/types';
 
 const REVEAL_MS = 20_000;
@@ -62,7 +63,7 @@ export function PasswordsView() {
             <div key={e.id} className={'sp-navitem' + (current?.id === e.id ? ' is-current' : '')}>
               <button className="sp-navitem__link" aria-current={current?.id === e.id ? 'page' : undefined} onClick={() => { setSelected(e.id); setRevealed(null); }}>
                 <LoginMark title={e.title} />
-                <span className="sp-navitem__text"><span className="sp-navitem__title">{e.title}</span><span className="sp-navitem__desc">{e.username || hostOf(e.url) || 'No user'}</span></span>
+                <span className="sp-navitem__text"><span className="sp-navitem__title">{e.title}</span><span className="sp-navitem__desc"><WorkspaceTag kind="passwords" itemRef={e.id} />{e.username || hostOf(e.url) || 'No user'}</span></span>
               </button>
             </div>
           ))}

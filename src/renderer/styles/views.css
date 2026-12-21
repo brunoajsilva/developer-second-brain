@@ -3,11 +3,25 @@
 .shortcut-group { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; }
 .shortcut-group ul { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: var(--space-2); }
 .shortcut-group li { min-width: 0; }
+.shortcut-bands { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.shortcut-band { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.shortcut-workspace { display: flex; align-items: center; gap: var(--space-2); margin: 0; min-width: 0; font: 500 14px/20px var(--font-sans); color: var(--ink); }
+.shortcut-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); min-width: 0; }
+.shortcut-chips ul { display: flex; flex-wrap: wrap; gap: var(--space-2); max-width: 100%; }
+.shortcut-chips li { min-width: 0; max-width: 100%; }
+.shortcut-chip { height: var(--control); max-width: 100%; padding: 0 var(--space-2) 0 var(--space-1); gap: var(--space-2); border-color: transparent; }
+.shortcut-chip .action-icon { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+.shortcut-chip:hover { border-color: transparent; }
+.shortcut-chip:hover .sp-count { background: var(--surface); }
+.shortcut-chip.is-sand:hover { background: var(--sand-bg); }
+.shortcut-chip.is-plum:hover { background: var(--plum-bg); }
+/* white in both themes: the icon melts into the button and only its lines show */
+.shortcut-chip:hover .action-icon { background: transparent; color: white; }
 .shortcut-tile { width: 100%; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); }
 .shortcut-text { flex: 1; min-width: 0; display: grid; }
 .shortcut-name { font-weight: 500; }
 .week-days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
-.week-day { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 136px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); }
+.week-day { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 64px; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-2); }
 .week-day.is-today { background: var(--sky-bg); }
 .week-day h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-2); font: 500 13px/20px var(--font-sans); }
 .week-day time { font: 400 12px/20px var(--font-mono); color: var(--ink-2); }
@@ -19,6 +33,7 @@
 .week-card:hover { background: var(--surface-3); }
 .week-out { display: flex; align-items: center; gap: 6px; margin-top: auto; font-size: 12px; color: var(--ink-2); }
 .today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--space-4); align-items: start; }
+@media (min-width: 960px) { .today-grid.is-quiet { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
 .card-group + .card-group { margin-top: var(--space-5); }
 .card-group h3 { display: flex; align-items: center; gap: var(--space-2); font: 500 13px/20px var(--font-sans); color: var(--ink-2); margin-bottom: var(--space-1); }
 .group-empty { font-size: 13px; color: var(--ink-2); }

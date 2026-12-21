@@ -20,6 +20,7 @@ import { describeCheck, useUpdateStatus } from '../updates/useUpdateStatus';
 import type { View } from '../../app/navigation';
 import type { Board } from '../../../shared/types';
 import { WorkspaceSwitcher } from '../workspaces/WorkspaceSwitcher';
+import { WorkspaceTag } from '../workspaces/WorkspaceTag';
 import { mergeOrder, placeName } from '../docs/doc-paths';
 import { ContextPanelSlot, type PanelSlot } from './ContextPanel';
 
@@ -183,7 +184,7 @@ function Panel({ area, view, onTogglePanel, onSlot, onEditCollection, onNewPage,
         {boards.map((b) => {
           const open = openCountByBoard.get(b.id) ?? 0;
           return (
-            <NavRow key={b.id} icon={<BoardIcon size={16} />} title={b.name} text={open ? `${plural(open, 'card')} open` : 'Nothing open'} current={view.kind === 'board' && view.boardId === b.id}
+            <NavRow key={b.id} icon={<BoardIcon size={16} />} title={b.name} text={<><WorkspaceTag kind="boards" itemRef={b.id} />{open ? `${plural(open, 'card')} open` : 'Nothing open'}</>} current={view.kind === 'board' && view.boardId === b.id}
               onClick={() => go({ kind: 'board', boardId: b.id })}
               onMenu={(anchor) => onMenu({ anchor, entries: [
                 { label: 'New card', icon: <PlusIcon size={16} />, onSelect: () => onNewCard(b.id) },
@@ -262,7 +263,7 @@ function Collections({ view, collections, onSlot, onNewPage, onEditCollection, o
         const open = name === current;
         return (
           <div key={name || '#loose'}>
-            <NavRow icon={name ? (open ? <FolderOpenIcon size={16} /> : <CollectionIcon size={16} />) : <InboxIcon size={16} />} title={name || 'Loose pages'} text={plural(count, 'page')} expanded={open}
+            <NavRow icon={name ? (open ? <FolderOpenIcon size={16} /> : <CollectionIcon size={16} />) : <InboxIcon size={16} />} title={name || 'Loose pages'} text={<>{name && <WorkspaceTag kind="collections" itemRef={name} />}{plural(count, 'page')}</>} expanded={open}
               drag={name ? dragProps(name) : undefined} dropPlace={target?.name === name ? target.place : null} onClick={() => go({ kind: 'docs', collection: name, path: null })}
               onMenu={(anchor) => onMenu({ anchor, entries: [
                 { label: 'New page', icon: <PlusIcon size={16} />, onSelect: () => onNewPage(name) },
@@ -286,7 +287,7 @@ type DragProps = Pick<React.HTMLAttributes<HTMLDivElement>, 'onDragStart' | 'onD
 
 /** One object in the panel: name, a line of context and, when it has actions, its ⋯ menu (also on right click). */
 function NavRow({ icon, title, text, current, expanded, onClick, onMenu, drag, dropPlace }: {
-  icon: ReactNode; title: string; text: string; current?: boolean; expanded?: boolean; onClick: () => void; onMenu?: (anchor: OpenMenu['anchor']) => void; drag?: DragProps; dropPlace?: 'before' | 'after' | null;
+  icon: ReactNode; title: string; text: ReactNode; current?: boolean; expanded?: boolean; onClick: () => void; onMenu?: (anchor: OpenMenu['anchor']) => void; drag?: DragProps; dropPlace?: 'before' | 'after' | null;
 }) {
   return (
     <div className={'sp-navitem' + (current ? ' is-current' : '') + (dropPlace ? ' drop-' + dropPlace : '')} {...drag} onContextMenu={onMenu && ((e) => { e.preventDefault(); onMenu({ x: e.clientX, y: e.clientY }); })}>

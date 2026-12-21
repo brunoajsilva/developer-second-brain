@@ -35,6 +35,8 @@ export function TodayView() {
   const later = mine.filter((c) => { const d = days(c); return d === null || d > 6; });
   const stuck = needsAttention(boards, cards, me);
   const stuckCount = stuck.blocked.length + stuck.late.length + stuck.unowned.length;
+  // with nothing to list, one short card takes the place of the two and recent pages get the room
+  const quiet = boardsOn && mine.length === 0 && stuckCount === 0;
   const timeOff = timeOffOn ? data.timeOff : [];
   const out = [...new Set(outOn(timeOff, todayIso()).map((o) => o.person))].filter((p) => p !== me);
 
@@ -51,18 +53,22 @@ export function TodayView() {
       <div className="page page-wide stack-lg">
         <header className="sp-pagehead">
           <div className="pagehead-text">
-            <h1 className="sp-greeting">{greeting()}{me ? `, ${firstName(me)}` : ''}<span>{date}</span></h1>
-            {summary && <p className="sp-muted">{summary}</p>}
+            <h1 className="sp-pagetitle">{greeting()}{me ? `, ${firstName(me)}` : ''}</h1>
+            <p className="sp-muted">{[date, summary].filter(Boolean).join(' · ')}</p>
           </div>
           {boardsOn && !me && <button className="sp-btn sp-btn--secondary" onClick={dialogs.setName}>Set your name</button>}
         </header>
 
-        <Shortcuts />
-
         {(boardsOn || timeOffOn) && <WeekAhead plan={planWeek(me ? mine : open, timeOff, todayIso())} mine={!!me} showOut={timeOffOn} />}
 
-        <div className="today-grid">
-          {boardsOn && <section className="sp-card">
+        <Shortcuts />
+
+        <div className={'today-grid' + (quiet && enabled('docs') ? ' is-quiet' : '')}>
+          {quiet && <section className="sp-card">
+            <header className="sp-card__head"><h2 className="sp-card__title">Your work</h2></header>
+            <p className="group-empty">{me ? 'No open cards assigned to you.' : 'Set your name to see the cards assigned to you.'} Nothing is blocked, late or waiting for an owner.</p>
+          </section>}
+          {boardsOn && !quiet && <section className="sp-card">
             <header className="sp-card__head"><h2 className="sp-card__title">Your work</h2><span className="sp-count">{mine.length}</span></header>
             {mine.length === 0 && <p className="group-empty">{me ? 'No open cards assigned to you.' : 'Set your name to see the cards assigned to you.'}</p>}
             <CardGroup title="Late" cards={late} boards={boards} onOpen={openCard} />
@@ -70,7 +76,7 @@ export function TodayView() {
             <CardGroup title="Next days" cards={soon} boards={boards} onOpen={openCard} />
             <CardGroup title="Later or no date" cards={later} boards={boards} onOpen={openCard} limit={5} />
           </section>}
-          {boardsOn && <section className="sp-card">
+          {boardsOn && !quiet && <section className="sp-card">
             <header className="sp-card__head"><h2 className="sp-card__title">Needs attention</h2>{stuckCount > 0 && <span className="sp-count">{stuckCount}</span>}</header>
             {stuckCount === 0 && <p className="group-empty">Nothing is blocked, late or waiting for an owner.</p>}
             <CardGroup title="Blocked" cards={stuck.blocked} boards={boards} onOpen={openCard} showAssignee limit={5} />

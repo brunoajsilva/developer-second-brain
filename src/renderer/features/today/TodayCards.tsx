@@ -4,30 +4,85 @@ import { Avatar } from '../../components/Avatar';
 import { BoardIcon, CollectionIcon, OpenIcon, PageIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import { dayOfWeek, isWeekend } from '../time-off/calendar';
+import { groupByWorkspace, workspaceOf } from '../workspaces/scope';
+import { WorkspaceMark } from '../workspaces/WorkspaceMark';
 import type { PlanDay } from './today-plan';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const PER_DAY = 3;
 const SHORTCUTS = 6;
+const PER_BAND = 10;
 
-/** One click to any board or docs collection, in the same order as their side panels. */
+type Tone = 'sand' | 'plum';
+interface Shortcut { kind: 'boards' | 'collections'; ref: string; name: string; hint: string; count: number; icon: ReactNode; tone: Tone }
+
+/**
+ * One click to any board or docs collection. With workspaces, one line for each, whatever the side
+ * panels are filtered to; without them, boards and docs side by side.
+ */
 export function Shortcuts() {
-  const { data, go, enabled, collections, openCountByBoard } = useWorkspace();
-  const boards = enabled('boards') ? data?.boards ?? [] : [];
-  const named = enabled('docs') ? collections.filter(([name]) => name) : [];
-  if (!boards.length && !named.length) return null;
+  const { data, go, enabled, collections, openCountByBoard, scope } = useWorkspace();
+  const boards: Shortcut[] = (enabled('boards') ? data?.boards ?? [] : []).map((b) => (
+    { kind: 'boards', ref: b.id, name: b.name, hint: `${plural(openCountByBoard.get(b.id) ?? 0, 'card')} open`, count: openCountByBoard.get(b.id) ?? 0, icon: <BoardIcon size={18} />, tone: 'sand' }
+  ));
+  const docs: Shortcut[] = (enabled('docs') ? collections.filter(([name]) => name) : []).map(([name, pages]) => (
+    { kind: 'collections', ref: name, name, hint: plural(pages, 'page'), count: pages, icon: <CollectionIcon size={18} />, tone: 'plum' }
+  ));
+  if (!boards.length && !docs.length) return null;
+
+  const open = (s: Shortcut) => {
+    // with the panels on one workspace, follow the shortcut to its own
+    if (scope.selected) scope.select(workspaceOf(scope.groups, s.kind, s.ref));
+    go(s.kind === 'boards' ? { kind: 'board', boardId: s.ref } : { kind: 'docs', collection: s.ref, path: null });
+  };
+  const parts = groupByWorkspace(scope.groups, [...boards, ...docs]);
+  if (!parts.some((p) => p.group)) {
+    return (
+      <nav className="shortcuts" aria-label="Shortcuts">
+        <ShortcutGroup title="Boards" links={boards} onOpen={open} />
+        <ShortcutGroup title="Docs" links={docs} onOpen={open} />
+      </nav>
+    );
+  }
   return (
-    <nav className="shortcuts" aria-label="Shortcuts">
-      <ShortcutGroup title="Boards" tone="sand" links={boards.map((b) => {
-        const open = openCountByBoard.get(b.id) ?? 0;
-        return { key: b.id, name: b.name, hint: `${plural(open, 'card')} open`, icon: <BoardIcon size={18} />, run: () => go({ kind: 'board', boardId: b.id }) };
-      })} />
-      <ShortcutGroup title="Docs" tone="plum" links={named.map(([name, pages]) => ({ key: name, name, hint: plural(pages, 'page'), icon: <CollectionIcon size={18} />, run: () => go({ kind: 'docs', collection: name, path: null }) }))} />
+    <nav className="shortcut-bands" aria-label="Shortcuts">
+      {parts.map(({ group, items }) => <WorkspaceBand key={group?.id ?? ''} name={group?.name} links={items} onOpen={open} />)}
     </nav>
   );
 }
 
-function ShortcutGroup({ title, tone, links }: { title: string; tone: 'sand' | 'plum'; links: { key: string; name: string; hint: string; icon: ReactNode; run: () => void }[] }) {
+/** Everything of one workspace (no name: what is in none) on one line: boards, then docs after a rule. */
+function WorkspaceBand({ name, links, onOpen }: { name?: string; links: Shortcut[]; onOpen: (s: Shortcut) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? links : links.slice(0, PER_BAND);
+  const types = [
+    { title: 'Boards', chips: shown.filter((l) => l.kind === 'boards') },
+    { title: 'Docs', chips: shown.filter((l) => l.kind === 'collections') }
+  ].filter((t) => t.chips.length > 0);
+  return (
+    <section className="shortcut-band">
+      <h2 className="shortcut-workspace" title={name}><WorkspaceMark name={name} small /><span className="ellipsis">{name ?? 'No workspace'}</span></h2>
+      <div className="shortcut-chips">
+        {types.map(({ title, chips }) => (
+          <ul key={title} aria-label={title}>
+            {chips.map((l) => (
+              <li key={l.ref}>
+                <button className={'sp-chip shortcut-chip is-' + l.tone} title={`${l.name} · ${l.hint}`} aria-label={`${l.name}, ${l.hint}`} onClick={() => onOpen(l)}>
+                  <span className={'action-icon is-' + l.tone}>{l.icon}</span>
+                  <span className="ellipsis">{l.name}</span>
+                  <span className="sp-count">{l.count}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
+        {!all && links.length > PER_BAND && <button className="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => setAll(true)}>Show {links.length - PER_BAND} more</button>}
+      </div>
+    </section>
+  );
+}
+
+function ShortcutGroup({ title, links, onOpen }: { title: string; links: Shortcut[]; onOpen: (s: Shortcut) => void }) {
   const [all, setAll] = useState(false);
   if (!links.length) return null;
   return (
@@ -35,9 +90,9 @@ function ShortcutGroup({ title, tone, links }: { title: string; tone: 'sand' | '
       <h2 className="sp-label">{title}</h2>
       <ul>
         {(all ? links : links.slice(0, SHORTCUTS)).map((l) => (
-          <li key={l.key}>
-            <button className="sp-card action-tile shortcut-tile" title={l.name} onClick={l.run}>
-              <span className={'action-icon is-' + tone}>{l.icon}</span>
+          <li key={l.ref}>
+            <button className="sp-card action-tile shortcut-tile" title={l.name} onClick={() => onOpen(l)}>
+              <span className={'action-icon is-' + l.tone}>{l.icon}</span>
               <span className="shortcut-text"><span className="shortcut-name ellipsis">{l.name}</span><span className="sp-muted small ellipsis">{l.hint}</span></span>
               <OpenIcon size={14} className="faint" />
             </button>

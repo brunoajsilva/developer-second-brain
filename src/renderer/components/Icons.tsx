@@ -8,6 +8,7 @@ export {
   ChevronDown as ChevronDownIcon,
   ChevronRight as ChevronRightIcon,
   ChevronsUpDown as SwitchIcon,
+  Layers as WorkspacesIcon,
   Circle as CircleIcon,
   CircleDashed as TodoIcon,
   CircleDot as InProgressIcon,
