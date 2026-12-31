@@ -11,6 +11,8 @@ My Vault/
 ├── Docs/                pages; "Page.md" keeps its sub-pages in "Page/"
 │   └── Architecture/_attachments/   images pasted into pages
 ├── Boards/<board-id>/   _board.md (name + columns, with their colours) and one .md per card
+│                        a whiteboard has `type: whiteboard` instead, one .md per element in _elements/ and its images in _attachments/
+├── Boards/_collections.md   collections of boards and the order of both
 ├── Time off/            one .md per person: absences and yearly allowance
 ├── One-on-ones/         one folder per person: 1:1 notes, feedback and reviews
 ├── Passwords/           one .md per shared login, in plain text
@@ -28,7 +30,7 @@ src/
 ├── core/        pure Node domain layer (no Electron) — fully unit tested
 │   ├── fs/          atomic writes with conflict detection, safe paths, frontmatter
 │   ├── vault/       vault layout, creation, team, legacy migration, sample content
-│   ├── boards/      boards, cards, fractional ordering keys
+│   ├── boards/      boards, cards, fractional ordering keys, whiteboards
 │   ├── docs/        pages, folders, attachments
 │   ├── passwords/   shared logins
 │   ├── search/      full-text index and [[backlinks]]
@@ -45,7 +47,7 @@ src/
 └── renderer/    React UI
     ├── app/         shell, navigation history, workspace context, vault data
     ├── components/  design-system pieces: Modal, Menu, Toast, Avatar, icons, motion presets, Markdown
-    ├── features/    one folder per screen or area: today, boards, docs, people, time-off, passwords, tools…
+    ├── features/    one folder per screen or area: today, boards, whiteboard, docs, people, time-off, passwords, tools…
     ├── lib/         API client, hooks, formatting, Markdown rendering
     └── styles/      Sereno Painel design system (sereno-painel.css, do not edit) and what the app adds to it
 ```

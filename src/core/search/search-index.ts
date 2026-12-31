@@ -1,10 +1,11 @@
-// Full-text index of a vault (pages + cards) and [[link]] backlinks.
+// Full-text index of a vault (pages, cards and the text on whiteboards) and [[link]] backlinks.
 import * as path from 'node:path';
 import MiniSearch from 'minisearch';
 import { listMarkdownFiles, readTextFile } from '../fs/file-store';
 import { parseFrontmatter } from '../fs/frontmatter';
 import { toRelative } from '../fs/paths';
 import { listBoards, readCards } from '../boards/boards';
+import { listElements } from '../boards/whiteboard';
 import { DOCS_DIR } from '../vault/layout';
 import { pageTitle } from '../docs/docs';
 import type { Backlink, ItemKind, SearchResult } from '../../shared/types';
@@ -37,6 +38,11 @@ export async function buildSearchIndex(vault: string): Promise<SearchIndex> {
     items.push({ id: 'd:' + ref, kind: 'doc', title: pageTitle(file), context: folder === '.' ? 'Docs' : folder, ref, text: parseFrontmatter(text).body });
   }
   for (const board of await listBoards(vault)) {
+    if (board.type === 'whiteboard') {
+      const text = (await listElements(vault, board.id)).map((e) => e.text).filter(Boolean).join('\n');
+      items.push({ id: 'b:' + board.id, kind: 'whiteboard', title: board.name, context: 'Boards', ref: board.id, text });
+      continue;
+    }
     for (const card of await readCards(vault, board.id, board.columns)) {
       items.push({ id: `c:${board.id}/${card.id}`, kind: 'card', title: card.title, context: board.name, ref: `${board.id}/${card.id}`, text: [card.body, card.tags.join(' '), card.assignee].join('\n') });
     }
@@ -84,6 +90,7 @@ export function findBacklinks(index: SearchIndex, target: { kind: ItemKind; titl
   const keys = target.kind === 'doc' ? [target.title.toLowerCase(), path.posix.basename(target.ref, '.md').toLowerCase()] : ['#' + target.ref.split('/')[1]];
   const out: Backlink[] = [];
   for (const item of index.items.values()) {
+    if (item.kind === 'whiteboard') continue; // [[links]] are not links there
     if (item.kind === target.kind && item.ref === target.ref) continue;
     for (const m of item.text.matchAll(WIKI_LINK)) {
       if (keys.includes(m[1].split('|')[0].trim().toLowerCase())) {

@@ -46,10 +46,14 @@ export function WorkspaceDialog({ id, onClose }: { id?: string; onClose: () => v
   );
 }
 
-/** Puts a collection, board or login in a workspace, or in none. */
-export function MoveToWorkspaceDialog({ kind, itemRef, title, onClose }: { kind: WorkspaceItemKind; itemRef: string; title: string; onClose: () => void }) {
+const MIXED = '#mixed';
+
+/** Puts a collection, board or login, or several of them, in a workspace or in none. */
+export function MoveToWorkspaceDialog({ kind, itemRef, title, onClose }: { kind: WorkspaceItemKind; itemRef: string | string[]; title: string; onClose: () => void }) {
   const { vault, scope, reload } = useWorkspace();
-  const [target, setTarget] = useState(workspaceOf(scope.groups, kind, itemRef));
+  const refs = [itemRef].flat();
+  const [homes] = useState(() => [...new Set(refs.map((ref) => workspaceOf(scope.groups, kind, ref)))]);
+  const [target, setTarget] = useState(homes.length === 1 ? homes[0] : MIXED);
   const [error, setError] = useState('');
   const move = async () => {
     try {
@@ -63,11 +67,12 @@ export function MoveToWorkspaceDialog({ kind, itemRef, title, onClose }: { kind:
     }
   };
   return (
-    <Modal title={`Move “${title}”`} size="sm" onClose={onClose}>
+    <Modal title={`Move “${title}”`} description={Array.isArray(itemRef) ? `${refs.length === 1 ? 'Its board goes' : `All its ${refs.length} boards go`} to the workspace you choose.` : undefined} size="sm" onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void move(); }}>
         <label className="sp-field">
           <span className="sp-field__label">Workspace</span>
           <select className="sp-input" autoFocus value={target} onChange={(e) => setTarget(e.target.value)}>
+            {homes.length > 1 && <option value={MIXED} disabled>In different workspaces</option>}
             <option value="">No workspace</option>
             {scope.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
@@ -75,7 +80,7 @@ export function MoveToWorkspaceDialog({ kind, itemRef, title, onClose }: { kind:
         {error && <p className="sp-field__error">{error}</p>}
         <DialogActions>
           <button type="button" className="sp-btn sp-btn--secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="sp-btn sp-btn--primary">Move</button>
+          <button type="submit" className="sp-btn sp-btn--primary" disabled={target === MIXED}>Move</button>
         </DialogActions>
       </form>
     </Modal>

@@ -8,6 +8,8 @@ import { migrateVault } from '../../core/vault/migration';
 import { addTeamMember, listPeople, listTeam, removeTeamMember } from '../../core/vault/team';
 import { VAULT_FILE } from '../../core/vault/layout';
 import { deleteBoard, deleteCard, listAllCards, listBoards, listCards, moveCard, saveBoard, saveCard } from '../../core/boards/boards';
+import { deleteBoardCollection, forgetBoard, listBoardCollections, placeBoard, placeBoardCollection, saveBoardCollection } from '../../core/boards/collections';
+import { listElements, readWhiteboardImage, saveWhiteboardImage, updateWhiteboard } from '../../core/boards/whiteboard';
 import {
   createDoc, createDocFolder, deleteDoc, deleteDocFolder, listDocFolders, listDocOrders, listDocs, moveDoc, readDoc, renameDocFolder, saveAttachment, setDocOrder, writeDoc
 } from '../../core/docs/docs';
@@ -25,6 +27,8 @@ import { errorToIpcResult } from './to-ipc-result';
 /** What the service needs from Electron. Injected so the service can be tested without a window. */
 export interface Host {
   pickFolder(title: string): Promise<string | null>;
+  /** Asks where to save a file and writes it there. False when the person cancels. */
+  saveFile(suggestedName: string, bytes: Uint8Array): Promise<boolean>;
   revealInFolder(absolutePath: string): void;
   notifyVaultChanged(change: VaultChange): void;
   /** Puts text on the clipboard and clears it after `clearAfterMs`, unless something else was copied meanwhile. */
@@ -191,12 +195,25 @@ export class AppService {
       const root = await this.vaultRoot(id);
       await deleteBoard(root, boardId);
       await retargetWorkspaceItem(root, 'boards', boardId, null);
+      await forgetBoard(root, boardId);
     },
+    listBoardCollections: async (id) => listBoardCollections(await this.vaultRoot(id)),
+    saveBoardCollection: async (id, collection) => saveBoardCollection(await this.vaultRoot(id), collection),
+    deleteBoardCollection: async (id, collectionId) => deleteBoardCollection(await this.vaultRoot(id), collectionId),
+    placeBoardCollection: async (id, collectionId, beside) => placeBoardCollection(await this.vaultRoot(id), collectionId, beside),
+    placeBoard: async (id, boardId, collectionId, beside) => placeBoard(await this.vaultRoot(id), boardId, collectionId, beside),
     listCards: async (id, boardId) => listCards(await this.vaultRoot(id), boardId),
     listAllCards: async (id) => listAllCards(await this.vaultRoot(id)),
     saveCard: async (id, card, hash) => saveCard(await this.vaultRoot(id), card, hash, (await this.currentUser()) || 'Unnamed'),
     moveCard: async (id, boardId, cardId, status, beforeId) => moveCard(await this.vaultRoot(id), boardId, cardId, status, beforeId),
     deleteCard: async (id, boardId, cardId) => deleteCard(await this.vaultRoot(id), boardId, cardId),
+
+    listWhiteboard: async (id, boardId) => listElements(await this.vaultRoot(id), boardId),
+    updateWhiteboard: async (id, boardId, operations) => updateWhiteboard(await this.vaultRoot(id), boardId, operations),
+    saveWhiteboardImage: async (id, boardId, ext, bytes) => saveWhiteboardImage(await this.vaultRoot(id), boardId, ext, bytes),
+    readWhiteboardImage: async (id, boardId, name) => readWhiteboardImage(await this.vaultRoot(id), boardId, name),
+    // eslint-disable-next-line no-control-regex
+    exportJpg: async (name, bytes) => this.host.saveFile(`${name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').trim() || 'Whiteboard'}.jpg`, bytes),
 
     listDocs: async (id) => listDocs(await this.vaultRoot(id)),
     readDoc: async (id, p) => readDoc(await this.vaultRoot(id), p),

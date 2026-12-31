@@ -124,6 +124,73 @@
 .people-list li:first-child { border-top: 0; }
 @media (max-width: 719px) { .board-screen { overflow-y: auto; } .columns { flex: none; height: 80%; } .toolbar .sp-search { width: 100%; } }
 
+/* ---------- Whiteboard ---------- */
+.wb { position: relative; flex: 1; min-height: 320px; border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); }
+.wb-canvas { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: default; border-radius: inherit; }
+.wb-area { position: absolute; border: 0 solid var(--clay-500); background: color-mix(in srgb, var(--clay-500) 10%, transparent); pointer-events: none; }
+.wb-canvas:is(.tool-note, .tool-rect, .tool-ellipse, .tool-arrow), .wb-canvas:is(.tool-note, .tool-rect, .tool-ellipse, .tool-arrow) .wb-el { cursor: crosshair; }
+/* over whatever tool and element the pointer is on */
+.wb-canvas.can-pan, .wb-canvas.can-pan * { cursor: grab; }
+.wb-canvas.is-panning, .wb-canvas.is-panning * { cursor: grabbing; }
+/* drawn inside: the board cuts anything around it */
+.wb-canvas:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--line-control); }
+.wb-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.wb-el { --wb-bg: var(--surface); --wb-line: var(--line-control); --wb-ink: var(--ink); position: absolute; display: grid; place-items: center; padding: var(--space-3); cursor: move; color: var(--wb-ink); background: var(--wb-bg); font: 500 15px/22px var(--font-sans); }
+.wb-el p, .wb-el textarea { width: 100%; max-height: 100%; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; }
+.wb-el textarea { display: block; max-height: none; field-sizing: content; resize: none; border: 0; outline: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: text; }
+.wb-el.is-note { place-items: start; border-radius: var(--radius-xs); }
+.wb-el.is-note :is(p, textarea) { text-align: left; }
+.wb-el.is-rect { border: 1.5px solid var(--wb-line); border-radius: var(--radius-sm); }
+.wb-el.is-ellipse { border: 1.5px solid var(--wb-line); border-radius: 50%; padding: var(--space-3) var(--space-6); }
+.wb-el.is-image { padding: 0; background: none; }
+.wb-el.is-image img { width: 100%; height: 100%; object-fit: contain; border-radius: var(--radius-xs); }
+.wb-el:focus-visible { outline: none; }
+.wb-el.is-selected { box-shadow: 0 0 0 2px var(--ink); }
+.wb-resize { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink); cursor: nwse-resize; }
+.wb-bend { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink); cursor: move; }
+.wb-bend::after { content: ''; position: absolute; inset: -7px; }
+.wb-arrows { position: absolute; left: 0; top: 0; overflow: visible; }
+.wb-arrows g { cursor: move; outline: none; }
+.wb-arrow, .wb-arrow-hit { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wb-arrow { stroke: var(--line-control); stroke-width: 2; pointer-events: none; }
+.wb-arrow-hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; }
+.wb-arrows .is-selected .wb-arrow { stroke: var(--ink); stroke-width: 3; }
+.wb-arrow.is-dashed { stroke-dasharray: 7 7; }
+.wb-arrows .is-drawing { pointer-events: none; }
+.wb-arrows .is-drawing :is(.wb-arrow, .wb-arrow-hit) { pointer-events: none; }
+.wb-arrows .is-drawing .wb-arrow { stroke: var(--clay-500); }
+.wb-el.is-target { box-shadow: 0 0 0 3px var(--clay-500); }
+/* dots on each side of the element under the pointer (or selected): an arrow starts there. While one is drawn every element shows them, and the one it would attach to is lit. The target is larger than the dot and touches the element */
+.wb-connect { position: absolute; width: 24px; height: 24px; display: none; place-items: center; cursor: crosshair; }
+.wb-el:is(:hover, .is-selected) > .wb-connect, .is-linking .wb-connect { display: grid; }
+.wb-connect::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--clay-500); }
+.wb-canvas:not(.is-linking) .wb-connect:hover::after, .wb-connect.is-lit::after { background: var(--clay-500); transform: scale(1.4); }
+.wb-connect.at-top { left: calc(50% - 12px); bottom: 100%; }
+.wb-connect.at-bottom { left: calc(50% - 12px); top: 100%; }
+.wb-connect.at-left { top: calc(50% - 12px); right: 100%; }
+.wb-connect.at-right { top: calc(50% - 12px); left: 100%; }
+.wb-options { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: var(--space-2); max-width: 100%; pointer-events: none; }
+.wb-options .wb-bar { position: static; pointer-events: auto; }
+.wb-group { display: flex; align-items: center; gap: var(--space-1); }
+.wb-hint { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--night); color: var(--on-night); font-size: 13px; text-align: center; }
+.wb-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-6); text-align: center; color: var(--ink-2); pointer-events: none; }
+.wb-bar { position: absolute; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow-float); }
+.wb-tools { top: var(--space-3); left: 50%; transform: translateX(-50%); }
+.wb-zoom { right: var(--space-3); bottom: var(--space-3); }
+.wb-bar button:disabled { opacity: .4; }
+.wb-sep { width: 1px; height: var(--space-5); background: var(--line); }
+.wb-zoom-value { min-width: 48px; text-align: center; font: 500 12px/24px var(--font-mono); border-radius: var(--radius-pill); }
+.wb-el.tone-sky { --wb-bg: var(--sky-bg); --wb-line: var(--sky-strong); --wb-ink: var(--sky-ink); }
+.wb-el.tone-sage { --wb-bg: var(--sage-bg); --wb-line: var(--sage-strong); --wb-ink: var(--sage-ink); }
+.wb-el.tone-sand { --wb-bg: var(--sand-bg); --wb-line: var(--sand-strong); --wb-ink: var(--sand-ink); }
+.wb-el.tone-clay { --wb-bg: var(--clay-bg); --wb-line: var(--clay-strong); --wb-ink: var(--clay-ink); }
+.wb-el.tone-plum { --wb-bg: var(--plum-bg); --wb-line: var(--plum-strong); --wb-ink: var(--plum-ink); }
+.wb-el.tone-teal { --wb-bg: var(--teal-bg); --wb-line: var(--teal-strong); --wb-ink: var(--teal-ink); }
+.wb-el.tone-lilac { --wb-bg: var(--lilac-bg); --wb-line: var(--lilac-strong); --wb-ink: var(--lilac-ink); }
+.wb-el.tone-rose { --wb-bg: var(--rose-bg); --wb-line: var(--rose-strong); --wb-ink: var(--rose-ink); }
+.wb-el.tone-lime { --wb-bg: var(--lime-bg); --wb-line: var(--lime-strong); --wb-ink: var(--lime-ink); }
+.wb-el.tone-stone { --wb-bg: var(--stone-bg); --wb-line: var(--stone-strong); --wb-ink: var(--stone-ink); }
+
 /* ---------- Card dialog ---------- */
 .card-scrim { padding-top: 5vh; }
 .card-dialog { width: min(var(--dialog-xl), 100%); height: min(86vh, 880px); display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-float); }

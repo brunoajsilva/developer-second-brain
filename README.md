@@ -30,6 +30,10 @@ Your content is kept as plain Markdown files in folders you choose. There are no
 
 ## Split it into workspaces
 
+**Whiteboards** are boards with a free canvas for architecture sketches and brainstorming: notes, shapes, images and arrows that follow what they connect. To connect two elements, drag from a dot on the side of one to a dot on the other, or press `A` and click both. Arrows can be straight, curved or with right angles, solid or dashed, with one, two or no arrowheads; drag an arrow to change its shape. Drag around things to select them, and hold `Space` while dragging to move the canvas. Copy, cut and paste work on anything on it, also into another whiteboard, and `Ctrl/⌘+D` duplicates. The download button saves the whole whiteboard as a JPG. Pick the type when you create a board. Everything on it is saved as Markdown too, and syncs like the rest of the vault.
+
+**Collections** keep related boards together, like the ones in Docs. Create one with the + button of the Boards panel, then drag boards into it; drag collections and boards to change their order, which the whole team shares.
+
 **Workspaces** group collections, boards and logins, for example by product or team. Pick one at the top of the Docs, Boards or Passwords panel, or see everything. Nothing moves on disk: the grouping is a list in `_workspaces.md`, shared with the vault. A workspace does not limit who can see what is in it.
 
 ## Look after the team

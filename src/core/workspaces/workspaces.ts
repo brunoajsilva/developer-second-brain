@@ -77,15 +77,16 @@ export async function deleteWorkspace(vault: string, id: string): Promise<void> 
   await change(vault, (groups) => groups.filter((g) => g.id !== id));
 }
 
-/** Puts an item in a workspace ('' = in none), taking it out of the one it was in. */
-export async function assignToWorkspace(vault: string, kind: WorkspaceItemKind, ref: string, workspaceId: string): Promise<void> {
+/** Puts one or more items in a workspace ('' = in none), taking them out of the ones they were in. */
+export async function assignToWorkspace(vault: string, kind: WorkspaceItemKind, ref: string | string[], workspaceId: string): Promise<void> {
+  const refs = [...new Set([ref].flat())];
   if (!KINDS.includes(kind)) throw new ValidationError('unknown kind of item');
-  if (!ref) throw new ValidationError('nothing to move');
+  if (!refs.length || refs.some((r) => !r)) throw new ValidationError('nothing to move');
   await change(vault, (groups) => {
     if (workspaceId && !groups.some((g) => g.id === workspaceId)) throw new ValidationError('workspace not found');
     for (const g of groups) {
-      if (g.id !== workspaceId) g[kind] = g[kind].filter((x) => x !== ref);
-      else if (!g[kind].includes(ref)) g[kind] = g[kind].concat(ref);
+      if (g.id !== workspaceId) g[kind] = g[kind].filter((x) => !refs.includes(x));
+      else g[kind] = g[kind].concat(refs.filter((r) => !g[kind].includes(r)));
     }
     return groups;
   });

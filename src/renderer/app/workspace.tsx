@@ -41,11 +41,16 @@ export interface Workspace {
   panelSlot: PanelSlot | null;
   /** Global dialogs any screen can open. */
   dialogs: {
-    newBoard: () => void;
+    /** In a collection of boards, or in none. */
+    newBoard: (collection?: string) => void;
+    /** New collection of boards, or rename/delete the one with this id. */
+    boardCollection: (id?: string) => void;
+    moveToCollection: (boardId: string) => void;
     newCollection: () => void;
     /** New workspace, or rename/delete the one with this id. */
     workspace: (id?: string) => void;
-    moveToWorkspace: (kind: WorkspaceItemKind, ref: string, title: string) => void;
+    /** `ref`: one item, or all the boards of a collection. */
+    moveToWorkspace: (kind: WorkspaceItemKind, ref: string | string[], title: string) => void;
     setName: () => void;
     team: () => void;
     settings: () => void;

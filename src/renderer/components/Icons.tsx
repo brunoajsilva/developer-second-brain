@@ -83,5 +83,12 @@ export {
   ClipboardCheck as ReviewIcon,
   ArrowDownToLine as DownloadIcon,
   RotateCw as RestartIcon,
-  RefreshCw as CheckUpdatesIcon
+  RefreshCw as CheckUpdatesIcon,
+  Presentation as WhiteboardIcon,
+  MousePointer2 as SelectIcon,
+  Square as SquareIcon,
+  MoveUpRight as ArrowToolIcon,
+  Maximize as FitIcon,
+  Undo2 as UndoIcon,
+  Redo2 as RedoIcon
 } from 'lucide-react';

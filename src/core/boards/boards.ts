@@ -4,21 +4,27 @@ import * as path from 'node:path';
 import { moveToTrash, pathExists, readTextFile, writeTextFile } from '../fs/file-store';
 import { asDate, asList, asText, parseFrontmatter, stringifyFrontmatter } from '../fs/frontmatter';
 import { ID_PATTERN, ValidationError, resolveInside, shortId, slugify } from '../fs/paths';
-import { BOARDS_DIR, BOARD_FILE } from '../vault/layout';
+import { BOARDS_DIR, BOARD_FILE, ELEMENTS_DIR } from '../vault/layout';
 import { keyBetween } from './fractional-index';
-import type { Board, Card, CardInput, Column, ColumnTone, Priority } from '../../shared/types';
+import type { Board, BoardInput, BoardType, Card, CardInput, Column, ColumnTone, Priority } from '../../shared/types';
 
 const PRIORITIES: Priority[] = ['', 'low', 'medium', 'high'];
 const TONES: readonly string[] = ['sky', 'sage', 'sand', 'clay', 'plum', 'teal', 'lilac', 'rose', 'lime', 'stone'] satisfies ColumnTone[];
 const MAX_COLUMNS = 12;
 
+export const isColumnTone = (value: unknown): value is ColumnTone => TONES.includes(value as string);
+
 /** Optional column fields, left out of the file when they are not set (or not valid). */
 const columnExtras = (c: { done?: unknown; tone?: unknown }): Pick<Column, 'done' | 'tone'> => ({
   ...(c.done === true ? { done: true } : {}),
-  ...(TONES.includes(c.tone as string) ? { tone: c.tone as ColumnTone } : {})
+  ...(isColumnTone(c.tone) ? { tone: c.tone } : {})
 });
 
 const boardsDir = (vault: string) => path.join(vault, BOARDS_DIR);
+export function boardFolder(vault: string, boardId: string): string {
+  if (!ID_PATTERN.test(boardId)) throw new ValidationError('invalid board id');
+  return path.join(boardsDir(vault), boardId);
+}
 const now = () => new Date().toISOString().slice(0, 19);
 const stripControl = (s: string) => s.replace(/[\u0000-\u001f]/g, ' ');
 
@@ -52,6 +58,10 @@ async function readBoardFolder(dir: string, id: string): Promise<Board | null> {
   const file = path.join(dir, BOARD_FILE);
   if (!(await pathExists(file))) return null;
   const { data, body } = parseFrontmatter((await readTextFile(file)).text);
+  // versions from before whiteboards drop the type when they save a board, but leave its elements alone
+  const type: BoardType = asText(data.type) === 'whiteboard' || (await pathExists(path.join(dir, ELEMENTS_DIR))) ? 'whiteboard' : 'kanban';
+  const common = { id, type, name: asText(data.name).trim() || id, description: body.trim() };
+  if (type === 'whiteboard') return { ...common, columns: [] };
   let columns: Column[] = [];
   if (Array.isArray(data.columns)) {
     columns = data.columns
@@ -62,7 +72,7 @@ async function readBoardFolder(dir: string, id: string): Promise<Board | null> {
       .filter((c) => ID_PATTERN.test(c.id) && c.name);
   }
   if (columns.length === 0) columns = defaultColumns();
-  return { id, name: asText(data.name).trim() || id, description: body.trim(), columns };
+  return { ...common, columns };
 }
 
 export async function listBoards(vault: string): Promise<Board[]> {
@@ -81,35 +91,37 @@ export async function listBoards(vault: string): Promise<Board[]> {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-async function findBoard(vault: string, boardId: string): Promise<Board> {
+export async function findBoard(vault: string, boardId: string): Promise<Board> {
   const board = (await listBoards(vault)).find((b) => b.id === boardId);
   if (!board) throw new ValidationError('board not found');
   return board;
 }
 
-export async function saveBoard(vault: string, input: { id?: string; name: string; description?: string; columns: Column[] }): Promise<Board> {
+export async function saveBoard(vault: string, input: BoardInput): Promise<Board> {
   const name = stripControl(input.name).trim().slice(0, 60);
   if (!name) throw new ValidationError('The board needs a name.');
-  const columns = normalizeColumns(input.columns);
+  let type: BoardType = input.type === 'whiteboard' ? 'whiteboard' : 'kanban';
   let id = input.id || '';
   if (id) {
     if (!ID_PATTERN.test(id)) throw new ValidationError('invalid board id');
-    if (!(await pathExists(path.join(boardsDir(vault), id)))) throw new ValidationError('board not found');
+    type = (await findBoard(vault, id)).type;
   } else {
     const base = slugify(name, 30) || 'board';
     id = base;
     for (let k = 2; await pathExists(path.join(boardsDir(vault), id)); k++) id = `${base}-${k}`;
   }
+  const columns = type === 'whiteboard' ? [] : normalizeColumns(input.columns);
   const dir = path.join(boardsDir(vault), id);
   await fs.mkdir(dir, { recursive: true });
   const description = (input.description ?? '').trim();
-  await writeTextFile(path.join(dir, BOARD_FILE), stringifyFrontmatter({ name, columns }, description));
+  await writeTextFile(path.join(dir, BOARD_FILE), stringifyFrontmatter(type === 'whiteboard' ? { name, type } : { name, columns }, description));
+  if (type === 'whiteboard') return { id, type, name, description, columns };
   // cards whose column no longer exists move to the first column
   const ids = new Set(columns.map((c) => c.id));
   for (const card of await readCards(vault, id, columns)) {
     if (!ids.has(card.storedStatus)) await rewritePosition(vault, id, card.id, columns[0].id, card.order);
   }
-  return { id, name, description, columns };
+  return { id, type, name, description, columns };
 }
 
 export async function deleteBoard(vault: string, boardId: string): Promise<void> {
@@ -164,6 +176,7 @@ export async function readCards(vault: string, boardId: string, columns?: Column
   if (!ID_PATTERN.test(boardId)) throw new ValidationError('invalid board id');
   const dir = path.join(boardsDir(vault), boardId);
   const cols = columns ?? (await readBoardFolder(dir, boardId))?.columns ?? defaultColumns();
+  if (cols.length === 0) return []; // a whiteboard
   let names: string[];
   try {
     names = (await fs.readdir(dir)).filter((n) => n.toLowerCase().endsWith('.md') && !n.startsWith('_') && !n.startsWith('.'));
@@ -233,6 +246,7 @@ const lastOrderIn = (cards: StoredCard[], status: string, exceptId?: string) =>
 /** Saves a card. New card: no id and expectedHash null. Existing card: the hash the renderer read. */
 export async function saveCard(vault: string, input: CardInput, expectedHash: string | null, author: string): Promise<Card> {
   const board = await findBoard(vault, input.board);
+  if (board.type === 'whiteboard') throw new ValidationError('A whiteboard has no cards.');
   const clean = sanitizeInput(input);
   const status = board.columns.some((c) => c.id === input.status) ? input.status : board.columns[0].id;
 

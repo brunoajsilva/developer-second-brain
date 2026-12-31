@@ -51,7 +51,7 @@ export function BoardView({ boardId, cardId, onOpenSettings }: { boardId: string
     return (
       <div className="page-scroll empty-fill">
         {data && <EmptyState icon={<BoardIcon size={24} />} title={boardId ? 'This board no longer exists' : 'No boards yet'} text={boardId ? 'It was deleted or renamed. Pick another one in the side panel.' : 'A board keeps cards in columns, from to do to done.'}
-          action={<button className="sp-btn sp-btn--primary" onClick={dialogs.newBoard}><PlusIcon size={16} />New board</button>} />}
+          action={<button className="sp-btn sp-btn--primary" onClick={() => dialogs.newBoard()}><PlusIcon size={16} />New board</button>} />}
       </div>
     );
   }

@@ -46,12 +46,87 @@ export interface Column {
   tone?: ColumnTone;
 }
 
-export interface Board {
+/** A group of boards; `boards` holds their ids in order. */
+export interface BoardCollection {
   id: string;
   name: string;
+  boards: string[];
+}
+
+/** How the boards of a vault are arranged. Boards that are nowhere in it are loose, after the others. */
+export interface BoardLayout {
+  collections: BoardCollection[];
+  loose: string[];
+}
+
+/** A place in a list: right before or after the item with this id. */
+export interface Beside {
+  id: string;
+  place: 'before' | 'after';
+}
+
+export type BoardType = 'kanban' | 'whiteboard';
+
+export interface Board {
+  id: string;
+  /** Set when the board is created; it does not change afterwards. */
+  type: BoardType;
+  name: string;
   description: string;
+  /** Empty for a whiteboard. */
   columns: Column[];
 }
+
+export interface BoardInput {
+  id?: string;
+  /** Only read when creating the board. */
+  type?: BoardType;
+  name: string;
+  description?: string;
+  columns: Column[];
+}
+
+export type WhiteboardElementType = 'note' | 'rect' | 'ellipse' | 'image' | 'arrow';
+
+/** Side of an element an arrow is attached to; '' = whichever suits where the two elements are. */
+export type ArrowSide = '' | 'top' | 'right' | 'bottom' | 'left';
+
+/** How an arrow looks. */
+export interface ArrowStyle {
+  route: 'straight' | 'curved' | 'elbow';
+  line: 'solid' | 'dashed';
+  heads: 'end' | 'both' | 'none';
+}
+
+/** Something on a whiteboard. Positions and sizes are in canvas pixels at 100%. */
+export interface WhiteboardElement extends ArrowStyle {
+  id: string;
+  type: WhiteboardElementType;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Higher is in front. */
+  z: number;
+  tone: ColumnTone | '';
+  text: string;
+  /** File name in the board's attachments (images only). */
+  image: string;
+  /** Ids of the elements an arrow connects (arrows only). */
+  from: string;
+  to: string;
+  fromSide: ArrowSide;
+  toSide: ArrowSide;
+  /** How far the middle of an arrow was pulled from where it would be. */
+  bendX: number;
+  bendY: number;
+}
+
+export type WhiteboardOperation =
+  | { op: 'create'; element: WhiteboardElement }
+  /** baseText: the text the new one was based on, to notice that someone else changed it meanwhile. */
+  | { op: 'patch'; id: string; patch: Partial<Omit<WhiteboardElement, 'id' | 'type'>>; baseText?: string }
+  | { op: 'delete'; id: string };
 
 export type Priority = '' | 'low' | 'medium' | 'high';
 
@@ -196,7 +271,7 @@ export interface PasswordInput {
   notes: string;
 }
 
-export type ItemKind = 'doc' | 'card';
+export type ItemKind = 'doc' | 'card' | 'whiteboard';
 
 export interface SearchResult {
   vaultId: string;
@@ -205,7 +280,7 @@ export interface SearchResult {
   title: string;
   /** Folder of the doc or name of the board. */
   context: string;
-  /** Doc path or "boardId/cardId". */
+  /** Doc path, "boardId/cardId" or the id of a whiteboard. */
   ref: string;
   excerpt: string;
 }

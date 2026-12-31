@@ -2,10 +2,13 @@ import { useMemo } from 'react';
 import { api } from '../lib/api';
 import { useLoader } from '../lib/hooks';
 import { sortByOrder } from '../features/docs/doc-paths';
-import type { Board, Card, ConflictCopy, DocSummary, TimeOffPerson, WorkspaceGroup } from '../../shared/types';
+import { inPanelOrder } from '../features/boards/arrange';
+import type { Board, BoardLayout, Card, ConflictCopy, DocSummary, TimeOffPerson, WorkspaceGroup } from '../../shared/types';
 
 export interface VaultData {
+  /** In the order of the side panel. */
   boards: Board[];
+  boardLayout: BoardLayout;
   cards: Card[];
   docs: DocSummary[];
   people: string[];
@@ -30,13 +33,13 @@ export function useVaultData(vaultId: string | null, tick: number) {
     // each part loads on its own, so one failing call never empties the whole screen
     const failures: string[] = [];
     const safe = <T,>(what: string, p: Promise<T>, fallback: T) => p.catch((e: unknown) => { failures.push(`${what}: ${e instanceof Error ? e.message : String(e)}`); return fallback; });
-    const [boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders, workspaces] = await Promise.all([
+    const [boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders, workspaces, boardLayout] = await Promise.all([
       safe('boards', api.listBoards(vaultId), []), safe('cards', api.listAllCards(vaultId), []), safe('pages', api.listDocs(vaultId), []),
       safe('team', api.listPeople(vaultId), []), safe('sync conflicts', api.listConflicts(vaultId), []), safe('folders', api.listDocFolders(vaultId), []),
       safe('time off', api.listTimeOff(vaultId), []), safe('page order', api.listDocOrders(vaultId), {} as Record<string, string[]>),
-      safe('workspaces', api.listWorkspaces(vaultId), [])
+      safe('workspaces', api.listWorkspaces(vaultId), []), safe('board collections', api.listBoardCollections(vaultId), { collections: [], loose: [] } as BoardLayout)
     ]);
-    return { boards, cards, docs, people, conflicts, docFolders, timeOff, docOrders, workspaces, failures };
+    return { boards: inPanelOrder(boards, boardLayout), boardLayout, cards, docs, people, conflicts, docFolders, timeOff, docOrders, workspaces, failures };
   }, [vaultId, tick]);
   const data = loader.data;
 

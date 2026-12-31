@@ -3,7 +3,7 @@ import { needsAttention, planWeek } from '../../src/renderer/features/today/toda
 import { addDays, todayIso } from '../../src/renderer/features/time-off/calendar';
 import type { Board, Card } from '../../src/shared/types';
 
-const board: Board = { id: 'b', name: 'B', description: '', columns: [{ id: 'todo', name: 'To do' }, { id: 'doing', name: 'Doing' }, { id: 'blocked', name: 'Blocked' }, { id: 'done', name: 'Done', done: true }] };
+const board: Board = { id: 'b', type: 'kanban', name: 'B', description: '', columns: [{ id: 'todo', name: 'To do' }, { id: 'doing', name: 'Doing' }, { id: 'blocked', name: 'Blocked' }, { id: 'done', name: 'Done', done: true }] };
 const card = (id: string, patch: Partial<Card> = {}): Card => ({ id, board: 'b', title: id, status: 'todo', assignee: '', due: '', priority: '', tags: [], order: '', created: '', updated: '', updatedBy: '', body: '', hash: '', ...patch });
 const ids = (cards: Card[]) => cards.map((c) => c.id);
 const today = todayIso();

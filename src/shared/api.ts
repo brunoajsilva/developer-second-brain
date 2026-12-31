@@ -1,5 +1,5 @@
 import type {
-  Backlink, Board, Card, CardInput, Column, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, PasswordEntry, PasswordInput, SearchResult, Settings, Theme, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo, WorkspaceGroup, WorkspaceItemKind
+  Backlink, Beside, Board, BoardInput, BoardLayout, Card, CardInput, ConflictCopy, DocFile, DocSummary, ItemKind, OpenFolderResult, FeedbackEntry, OneOnOnePerson, PasswordEntry, PasswordInput, SearchResult, Settings, Theme, TimeOffEntry, TimeOffPerson, UpdateStatus, VaultInfo, WhiteboardElement, WhiteboardOperation, WorkspaceGroup, WorkspaceItemKind
 } from './types';
 
 /**
@@ -38,18 +38,36 @@ export interface Api {
   /** Creates (no id) or renames a workspace. Returns its id. */
   saveWorkspace(vaultId: string, workspace: { id?: string; name: string }): Promise<string>;
   deleteWorkspace(vaultId: string, workspaceId: string): Promise<void>;
-  /** Puts an item in a workspace ('' = in none). */
-  assignToWorkspace(vaultId: string, kind: WorkspaceItemKind, ref: string, workspaceId: string): Promise<void>;
+  /** Puts one or more items in a workspace ('' = in none). */
+  assignToWorkspace(vaultId: string, kind: WorkspaceItemKind, ref: string | string[], workspaceId: string): Promise<void>;
 
   // boards and cards
   listBoards(vaultId: string): Promise<Board[]>;
-  saveBoard(vaultId: string, board: { id?: string; name: string; description?: string; columns: Column[] }): Promise<Board>;
+  saveBoard(vaultId: string, board: BoardInput): Promise<Board>;
   deleteBoard(vaultId: string, boardId: string): Promise<void>;
+  listBoardCollections(vaultId: string): Promise<BoardLayout>;
+  /** Creates (no id) or renames a collection of boards. Returns its id. */
+  saveBoardCollection(vaultId: string, collection: { id?: string; name: string }): Promise<string>;
+  /** Removes the grouping only: its boards stay. */
+  deleteBoardCollection(vaultId: string, collectionId: string): Promise<void>;
+  placeBoardCollection(vaultId: string, collectionId: string, beside: Beside): Promise<void>;
+  /** Puts a board in a collection ('' = in none), next to another board or at the end. */
+  placeBoard(vaultId: string, boardId: string, collectionId: string, beside: Beside | null): Promise<void>;
   listCards(vaultId: string, boardId: string): Promise<Card[]>;
   listAllCards(vaultId: string): Promise<Card[]>;
   saveCard(vaultId: string, card: CardInput, expectedHash: string | null): Promise<Card>;
   moveCard(vaultId: string, boardId: string, cardId: string, status: string, beforeId: string | null): Promise<void>;
   deleteCard(vaultId: string, boardId: string, cardId: string): Promise<void>;
+
+  // whiteboards
+  listWhiteboard(vaultId: string, boardId: string): Promise<WhiteboardElement[]>;
+  /** Returns the ids whose text was not saved because someone else changed or deleted it. */
+  updateWhiteboard(vaultId: string, boardId: string, operations: WhiteboardOperation[]): Promise<string[]>;
+  /** Returns the file name of the stored image. */
+  saveWhiteboardImage(vaultId: string, boardId: string, extension: string, bytes: Uint8Array): Promise<string>;
+  readWhiteboardImage(vaultId: string, boardId: string, name: string): Promise<Uint8Array>;
+  /** Asks where to save a picture of a whiteboard. False when the person cancels. */
+  exportJpg(name: string, bytes: Uint8Array): Promise<boolean>;
 
   // docs
   listDocs(vaultId: string): Promise<DocSummary[]>;

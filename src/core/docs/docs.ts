@@ -2,13 +2,12 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { listMarkdownFiles, moveToTrash, pathExists, readTextFile, writeTextFile } from '../fs/file-store';
+import { writeImage } from '../fs/images';
 import { ValidationError, resolveInside, toRelative } from '../fs/paths';
 import { ATTACHMENTS_DIR, DOC_ORDER_FILE, DOCS_DIR } from '../vault/layout';
 import type { DocFile, DocSummary } from '../../shared/types';
 
 const MAX_PAGE_BYTES = 1_000_000;
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 
 const docsDir = (vault: string) => path.join(vault, DOCS_DIR);
 
@@ -221,18 +220,8 @@ async function renameInOrder(vault: string, from: string, to: string): Promise<v
 
 /** Saves a pasted image in _attachments/ next to the page. Returns the path relative to the page. */
 export async function saveAttachment(vault: string, docPath: string, extension: string, bytes: Uint8Array): Promise<string> {
-  const ext = extension.toLowerCase().replace(/^\./, '');
-  if (!IMAGE_EXTENSIONS.has(ext)) throw new ValidationError('only png, jpg, gif or webp images are accepted');
-  if (bytes.byteLength > MAX_IMAGE_BYTES) throw new ValidationError('image is too large (max 10 MB)');
   const dir = path.join(path.dirname(docAbsolutePath(vault, docPath)), ATTACHMENTS_DIR);
-  await fs.mkdir(dir, { recursive: true });
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const base = `image-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-  let name = `${base}.${ext}`;
-  for (let k = 2; await pathExists(path.join(dir, name)); k++) name = `${base}-${k}.${ext}`;
-  await fs.writeFile(path.join(dir, name), bytes);
-  return `${ATTACHMENTS_DIR}/${name}`;
+  return `${ATTACHMENTS_DIR}/${await writeImage(dir, extension, bytes)}`;
 }
 
 /** Absolute path of a vault-relative file, only if it stays inside the vault (used by the vault:// protocol). */

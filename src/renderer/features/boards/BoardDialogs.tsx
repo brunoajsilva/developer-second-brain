@@ -1,24 +1,29 @@
 import { useState } from 'react';
-import { AnimatePresence, Reorder } from 'motion/react';
+import { Reorder } from 'motion/react';
 import { api, errorMessage } from '../../lib/api';
 import { ConfirmDialog, DialogActions, Modal } from '../../components/Modal';
-import { Menu, anchorFrom } from '../../components/Menu';
-import { CheckIcon, CloseIcon, GripIcon, PlusIcon } from '../../components/Icons';
+import { Segmented } from '../../components/Choice';
+import { ToneButton } from '../../components/ToneButton';
+import { BoardIcon, CloseIcon, GripIcon, PlusIcon, WhiteboardIcon } from '../../components/Icons';
+import { CollectionField } from './BoardCollectionDialogs';
 import { useWorkspace } from '../../app/workspace';
 import { plural } from '../../lib/format';
-import { COLUMN_TONES } from '../../lib/tone';
-import type { Board, Column, ColumnTone } from '../../../shared/types';
+import type { Board, BoardType, Column } from '../../../shared/types';
 
-export function NewBoardDialog({ onClose }: { onClose: () => void }) {
-  const { vault, reload, go, addToWorkspace } = useWorkspace();
+export function NewBoardDialog({ collection: initialCollection = '', onClose }: { collection?: string; onClose: () => void }) {
+  const { vault, data, reload, go, addToWorkspace } = useWorkspace();
   const [name, setName] = useState('');
+  const [collection, setCollection] = useState(initialCollection);
+  const [type, setType] = useState<BoardType>('kanban');
   const [error, setError] = useState('');
   const create = async () => {
     try {
       const board = await api.saveBoard(vault.id, {
+        type,
         name: name.trim(),
-        columns: [{ id: 'todo', name: 'To do' }, { id: 'in-progress', name: 'In progress' }, { id: 'done', name: 'Done', done: true }]
+        columns: type === 'whiteboard' ? [] : [{ id: 'todo', name: 'To do' }, { id: 'in-progress', name: 'In progress' }, { id: 'done', name: 'Done', done: true }]
       });
+      if (collection) await api.placeBoard(vault.id, board.id, collection, null);
       await addToWorkspace('boards', board.id);
       reload();
       onClose();
@@ -28,9 +33,20 @@ export function NewBoardDialog({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <Modal title="New board" description="Starts with To do, In progress and Done. You can change the columns in the board settings." onClose={onClose}>
+    <Modal title="New board" onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void create(); }}>
-        <label className="sp-field"><span className="sp-field__label">Name</span><input className="sp-input" autoFocus placeholder="e.g. Sprint 24" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="sp-field"><span className="sp-field__label">Name</span><input className="sp-input" autoFocus placeholder={type === 'kanban' ? 'e.g. Sprint 24' : 'e.g. Checkout architecture'} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <div className="sp-field">
+          <span className="sp-field__label">Type</span>
+          <Segmented full label="Type of board" value={type} onChange={setType} options={[
+            { value: 'kanban', label: 'Kanban', icon: <BoardIcon size={16} /> },
+            { value: 'whiteboard', label: 'Whiteboard', icon: <WhiteboardIcon size={16} /> }
+          ]} />
+          <p className="sp-field__hint">{type === 'kanban'
+            ? 'Cards in columns. Starts with To do, In progress and Done; change them in the board settings.'
+            : 'A free canvas for notes, shapes, arrows and images.'}</p>
+        </div>
+        {!!data?.boardLayout.collections.length && <CollectionField value={collection} onChange={setCollection} />}
         {error && <p className="sp-field__error">{error}</p>}
         <DialogActions>
           <button type="button" className="sp-btn sp-btn--secondary" onClick={onClose}>Cancel</button>
@@ -59,7 +75,7 @@ export function BoardSettingsDialog({ board, cardCount, onClose, onSaved, onDele
   if (confirmDelete) {
     return (
       <ConfirmDialog title={`Delete the board “${board.name}”?`} danger confirmLabel="Delete board"
-        message={`${plural(cardCount, 'card')} move with it to the vault's .trash folder, where you can recover them.`}
+        message={board.type === 'whiteboard' ? "It moves with everything on it to the vault's .trash folder, where you can recover it." : `${plural(cardCount, 'card')} move with it to the vault's .trash folder, where you can recover them.`}
         onConfirm={() => void api.deleteBoard(vault.id, board.id).then(() => { onClose(); onDeleted(); }).catch((e) => setError(errorMessage(e)))}
         onClose={() => setConfirmDelete(false)} />
     );
@@ -68,13 +84,13 @@ export function BoardSettingsDialog({ board, cardCount, onClose, onSaved, onDele
     <Modal title="Board settings" onClose={onClose}>
       <label className="sp-field"><span className="sp-field__label">Name</span><input className="sp-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="sp-field"><span className="sp-field__label">Description</span><input className="sp-input" value={description} placeholder="What is this board for?" onChange={(e) => setDescription(e.target.value)} /></label>
-      <div className="sp-field">
+      {board.type === 'kanban' && <div className="sp-field">
         <span className="sp-field__label">Columns <span className="sp-muted">· drag to reorder, pick a colour, tick the column that counts as done</span></span>
         <Reorder.Group axis="y" values={columns} onReorder={setColumns} className="column-editor">
           {columns.map((c, i) => (
             <Reorder.Item key={c.key} value={c} className="column-row">
               <GripIcon size={16} className="grip" />
-              <ColorButton name={c.name} tone={c.tone} onChange={(tone) => update(c.key, { tone })} />
+              <ToneButton name={c.name} tone={c.tone} onChange={(tone) => update(c.key, { tone })} />
               <input className="sp-input" value={c.name} aria-label={`Column ${i + 1} name`} onChange={(e) => update(c.key, { name: e.target.value })} />
               <label className="sp-check" title="Cards here count as done"><input type="checkbox" checked={!!c.done} onChange={(e) => update(c.key, { done: e.target.checked })} />Done</label>
               <button className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label="Remove column" disabled={columns.length < 2} onClick={() => setColumns(columns.filter((x) => x.key !== c.key))}><CloseIcon size={16} /></button>
@@ -83,7 +99,7 @@ export function BoardSettingsDialog({ board, cardCount, onClose, onSaved, onDele
         </Reorder.Group>
         <button className="sp-btn sp-btn--ghost self-start" onClick={() => setColumns([...columns, { id: '', key: 'new-' + Math.random().toString(36).slice(2, 7), name: 'New column' }])}><PlusIcon size={16} />Add column</button>
         <p className="sp-field__hint">Cards in a removed column move to the first column.</p>
-      </div>
+      </div>}
       {error && <p className="sp-field__error">{error}</p>}
       <DialogActions>
         <button className="sp-btn sp-btn--danger push-left" onClick={() => setConfirmDelete(true)}>Delete board…</button>
@@ -91,23 +107,5 @@ export function BoardSettingsDialog({ board, cardCount, onClose, onSaved, onDele
         <button className="sp-btn sp-btn--primary" disabled={!name.trim()} onClick={() => void save()}>Save changes</button>
       </DialogActions>
     </Modal>
-  );
-}
-
-/** Colour of a column: a swatch that opens the list of tones, each with its name. */
-function ColorButton({ name, tone, onChange }: { name: string; tone?: ColumnTone; onChange: (tone: ColumnTone | undefined) => void }) {
-  const [anchor, setAnchor] = useState<ReturnType<typeof anchorFrom> | null>(null);
-  const swatch = (t?: ColumnTone) => <span className={'swatch' + (t ? ` is-${t}` : '')} />;
-  const option = (t: ColumnTone | undefined, text: string) => ({
-    label: <span className="swatch-option">{text}{t === tone && <><CheckIcon size={14} /><span className="sp-sr"> (current)</span></>}</span>,
-    icon: swatch(t),
-    onSelect: () => onChange(t)
-  });
-  const label = `Colour of ${name}: ${COLUMN_TONES.find(([t]) => t === tone)?.[1] ?? 'none'}`;
-  return (
-    <>
-      <button type="button" className="sp-icon-btn sp-icon-btn--ghost sp-icon-btn--sm" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchorFrom(e.currentTarget))}>{swatch(tone)}</button>
-      <AnimatePresence>{anchor && <Menu anchor={anchor} minWidth={160} entries={[option(undefined, 'No colour'), ...COLUMN_TONES.map(([t, text]) => option(t, text))]} onClose={() => setAnchor(null)} />}</AnimatePresence>
-    </>
   );
 }

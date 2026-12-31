@@ -32,6 +32,18 @@ describe('workspaces', () => {
     expect((await listWorkspaces(vault))[0].passwords).toEqual([]);
   });
 
+  it('moves several items at once', async () => {
+    const vault = await tempDir();
+    const a = await saveWorkspace(vault, { name: 'A' });
+    const b = await saveWorkspace(vault, { name: 'B' });
+    await assignToWorkspace(vault, 'boards', ['x', 'y'], a);
+    await assignToWorkspace(vault, 'boards', ['y', 'z', 'z'], b);
+    expect((await listWorkspaces(vault)).map((w) => w.boards)).toEqual([['x'], ['y', 'z']]);
+    await assignToWorkspace(vault, 'boards', ['x', 'y', 'z'], '');
+    expect((await listWorkspaces(vault)).map((w) => w.boards)).toEqual([[], []]);
+    await expect(assignToWorkspace(vault, 'boards', [], a)).rejects.toThrow('nothing to move');
+  });
+
   it('does not overwrite a file it cannot read', async () => {
     const vault = await tempDir();
     const file = path.join(vault, '_workspaces.md');

@@ -4,7 +4,7 @@ import { api } from '../../lib/api';
 import { plainText } from '../../lib/format';
 import { Modal } from '../../components/Modal';
 import { spring } from '../../components/motion';
-import { BoardIcon, CollectionIcon, PageIcon, SearchIcon, SparkIcon, InProgressIcon } from '../../components/Icons';
+import { WhiteboardIcon, BoardIcon, CollectionIcon, PageIcon, SearchIcon, SparkIcon, InProgressIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import type { SearchResult } from '../../../shared/types';
 
@@ -48,7 +48,7 @@ function Palette({ actions, onClose, onSelect }: { actions: PaletteAction[]; onC
     const matches = (s: string) => !term || s.toLowerCase().includes(term);
     const boardsOn = enabled('boards');
     const docsOn = enabled('docs');
-    if (boardsOn) for (const b of data.boards.filter((b) => matches(b.name))) out.push({ target: { kind: 'board', id: b.id, name: b.name }, group: 'Jump to', title: b.name, context: 'Board', icon: <BoardIcon size={16} /> });
+    if (boardsOn) for (const b of data.boards.filter((b) => matches(b.name))) out.push({ target: { kind: 'board', id: b.id, name: b.name }, group: 'Jump to', title: b.name, context: b.type === 'whiteboard' ? 'Whiteboard' : 'Board', icon: b.type === 'whiteboard' ? <WhiteboardIcon size={16} /> : <BoardIcon size={16} /> });
     const collections = [...new Set(data.docs.filter((d) => d.path.includes('/')).map((d) => d.path.split('/')[0]))].sort();
     if (docsOn) for (const c of collections.filter(matches)) out.push({ target: { kind: 'collection', name: c }, group: 'Jump to', title: c, context: 'Collection', icon: <CollectionIcon size={16} /> });
     const seen = new Set<string>();
@@ -65,8 +65,8 @@ function Palette({ actions, onClose, onSelect }: { actions: PaletteAction[]; onC
       if (r.vaultId === vault.id && (r.kind === 'doc' ? !docsOn : !boardsOn)) continue;
       out.push({
         target: { kind: 'result', result: r }, group: 'Matches in text', title: r.title,
-        context: `${r.kind === 'doc' ? 'Page' : 'Card'} in ${r.context}${allVaults ? ` (${r.vaultName})` : ''}`,
-        excerpt: plainText(r.excerpt), icon: r.kind === 'doc' ? <PageIcon size={16} /> : <InProgressIcon size={16} />
+        context: `${r.kind === 'doc' ? 'Page' : r.kind === 'whiteboard' ? 'Whiteboard' : 'Card'} in ${r.context}${allVaults ? ` (${r.vaultName})` : ''}`,
+        excerpt: plainText(r.excerpt), icon: r.kind === 'doc' ? <PageIcon size={16} /> : r.kind === 'whiteboard' ? <WhiteboardIcon size={16} /> : <InProgressIcon size={16} />
       });
     }
     for (const a of actions.filter((a) => matches(a.label) || (!!term && (a.keywords ?? []).some((k) => k.includes(term))))) out.push({ target: { kind: 'action', label: a.label, run: a.run }, group: 'Actions', title: a.label, context: '', icon: <SparkIcon size={16} /> });

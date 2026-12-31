@@ -7,6 +7,10 @@ export const WORKSPACES_FILE = '_workspaces.md';
 export const DOCS_DIR = 'Docs';
 export const BOARDS_DIR = 'Boards';
 export const BOARD_FILE = '_board.md';
+/** Collections of boards and the order of both, in Boards/. */
+export const BOARD_COLLECTIONS_FILE = '_collections.md';
+/** Elements of a whiteboard, inside its board folder: one Markdown file each. */
+export const ELEMENTS_DIR = '_elements';
 export const TRASH_DIR = '.trash';
 export const ATTACHMENTS_DIR = '_attachments';
 /** Order of the pages (and, in Docs/, of the collections) of one Docs folder: a Markdown list of names. */

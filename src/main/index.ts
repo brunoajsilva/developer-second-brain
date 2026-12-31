@@ -1,4 +1,5 @@
 // Main process entry: app lifecycle, single instance, global shortcut. Logic lives in services/.
+import { promises as fs } from 'node:fs';
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, Menu, shell } from 'electron';
 import * as path from 'node:path';
 import { IpcChannel } from '../shared/ipc';
@@ -76,6 +77,14 @@ async function onReady(): Promise<void> {
     pickFolder: async (title) => {
       const r = await dialog.showOpenDialog(mainWindow ?? undefined!, { title, properties: ['openDirectory', 'createDirectory'] });
       return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    saveFile: async (suggestedName, bytes) => {
+      const r = await dialog.showSaveDialog(mainWindow ?? undefined!, {
+        defaultPath: path.join(app.getPath('downloads'), suggestedName), filters: [{ name: 'JPG image', extensions: ['jpg', 'jpeg'] }]
+      });
+      if (r.canceled || !r.filePath) return false;
+      await fs.writeFile(r.filePath, bytes);
+      return true;
     },
     revealInFolder: (file) => void pathExists(file).then((ok) => ok && shell.showItemInFolder(file)),
     notifyVaultChanged: (change) => mainWindow?.webContents.send(IpcChannel.vaultChanged, change),

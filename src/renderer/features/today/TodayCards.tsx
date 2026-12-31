@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { formatDay, plural, timeAgo } from '../../lib/format';
 import { Avatar } from '../../components/Avatar';
-import { BoardIcon, CollectionIcon, OpenIcon, PageIcon } from '../../components/Icons';
+import { BoardIcon, WhiteboardIcon, CollectionIcon, OpenIcon, PageIcon } from '../../components/Icons';
 import { useWorkspace } from '../../app/workspace';
 import { dayOfWeek, isWeekend } from '../time-off/calendar';
 import { groupByWorkspace, workspaceOf } from '../workspaces/scope';
@@ -14,7 +14,7 @@ const SHORTCUTS = 6;
 const PER_BAND = 10;
 
 type Tone = 'sand' | 'plum';
-interface Shortcut { kind: 'boards' | 'collections'; ref: string; name: string; hint: string; count: number; icon: ReactNode; tone: Tone }
+interface Shortcut { kind: 'boards' | 'collections'; ref: string; name: string; hint: string; count?: number; icon: ReactNode; tone: Tone }
 
 /**
  * One click to any board or docs collection. With workspaces, one line for each, whatever the side
@@ -22,8 +22,9 @@ interface Shortcut { kind: 'boards' | 'collections'; ref: string; name: string; 
  */
 export function Shortcuts() {
   const { data, go, enabled, collections, openCountByBoard, scope } = useWorkspace();
-  const boards: Shortcut[] = (enabled('boards') ? data?.boards ?? [] : []).map((b) => (
-    { kind: 'boards', ref: b.id, name: b.name, hint: `${plural(openCountByBoard.get(b.id) ?? 0, 'card')} open`, count: openCountByBoard.get(b.id) ?? 0, icon: <BoardIcon size={18} />, tone: 'sand' }
+  const boards: Shortcut[] = (enabled('boards') ? data?.boards ?? [] : []).map((b) => (b.type === 'whiteboard'
+    ? { kind: 'boards', ref: b.id, name: b.name, hint: 'Whiteboard', icon: <WhiteboardIcon size={18} />, tone: 'sand' }
+    : { kind: 'boards', ref: b.id, name: b.name, hint: `${plural(openCountByBoard.get(b.id) ?? 0, 'card')} open`, count: openCountByBoard.get(b.id) ?? 0, icon: <BoardIcon size={18} />, tone: 'sand' }
   ));
   const docs: Shortcut[] = (enabled('docs') ? collections.filter(([name]) => name) : []).map(([name, pages]) => (
     { kind: 'collections', ref: name, name, hint: plural(pages, 'page'), count: pages, icon: <CollectionIcon size={18} />, tone: 'plum' }
@@ -70,7 +71,7 @@ function WorkspaceBand({ name, links, onOpen }: { name?: string; links: Shortcut
                 <button className={'sp-chip shortcut-chip is-' + l.tone} title={`${l.name} · ${l.hint}`} aria-label={`${l.name}, ${l.hint}`} onClick={() => onOpen(l)}>
                   <span className={'action-icon is-' + l.tone}>{l.icon}</span>
                   <span className="ellipsis">{l.name}</span>
-                  <span className="sp-count">{l.count}</span>
+                  {l.count !== undefined && <span className="sp-count">{l.count}</span>}
                 </button>
               </li>
             ))}

@@ -37,6 +37,8 @@
 .drop-before::after, .drop-after::after { content: ''; position: absolute; left: var(--space-2); right: var(--space-2); height: 2px; border-radius: var(--radius-pill); background: var(--clay-500); z-index: 2; pointer-events: none; }
 .drop-before::after { top: -2px; }
 .drop-after::after { bottom: -2px; }
+.sp-navitem.drop-into { box-shadow: inset 0 0 0 2px var(--clay-500); }
+.panel-nested { padding-left: var(--space-3); }
 .store-note { margin: auto 0 0 6px; font-size: 12px; line-height: 16px; padding: var(--space-3); gap: var(--space-2); }
 .store-note .link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .panel-scrim { display: none; }

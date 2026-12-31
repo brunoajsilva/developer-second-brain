@@ -36,7 +36,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     title: 'Documentation',
     features: [
       { id: 'docs', name: 'Docs', description: 'Collections and pages written in Markdown.' },
-      { id: 'boards', name: 'Boards and cards', description: 'Kanban boards, your cards on Today, and quick capture.' }
+      { id: 'boards', name: 'Boards and cards', description: 'Kanban boards, whiteboards, your cards on Today, and quick capture.' }
     ]
   },
   {
